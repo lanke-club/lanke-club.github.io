@@ -165,22 +165,24 @@ export function seer(o = {}) {
 export function witch(o = {}) {
   const id = o.id || 'witch';
   const knife = (g) => g.nd.knife || 0;
+  const W = (g, n) => F(g, g.nd.as?.[n] || n); // 猫 acting for the witch uses the witch's potions
+  const self = (g, n) => g.nd.as?.[n] || n;
   return solo({
     id, role: o.role || '女巫', title: o.title || '女巫请睁眼', who: o.who,
     text(g, n) {
-      const f = F(g, n);
+      const f = W(g, n);
       if (f.antidoteUsed) return '解药已经用过，不再告知刀口' + (f.poisonUsed ? '；毒药也已用过' : '');
       return (knife(g) ? `今晚被刀的是 ${knife(g)} 号` : '今晚没有人被刀') + (f.poisonUsed ? '；毒药已经用过' : '');
     },
     forms(g, n) {
-      const f = F(g, n), k = knife(g), fs = [];
-      if (!f.antidoteUsed && k && k !== n) fs.push({ id: 'save', label: `用解药救 ${k} 号` });
+      const f = W(g, n), k = knife(g), fs = [];
+      if (!f.antidoteUsed && k && k !== self(g, n)) fs.push({ id: 'save', label: `用解药救 ${k} 号` });
       if (!f.poisonUsed && !o.noPoison?.(g, n)) fs.push({ id: 'poison', label: '用毒药', danger: true, ...T(others(g, n)) });
       fs.push({ id: 'pass', label: '不用药' });
       return fs;
     },
     act(g, n, form, [t]) {
-      const f = F(g, n);
+      const f = W(g, n);
       if (form === 'save') {
         f.antidoteUsed = g.night;
         g.nd.save = aim(g, n, knife(g), '女巫', { antidote: true, skill: '解药' });
@@ -196,7 +198,7 @@ export function witch(o = {}) {
 
 export function guard(o = {}) {
   const id = o.id || 'guard';
-  const last = (g, n) => F(g, n).guarded?.[g.night - 1] || 0;
+  const last = o.last || ((g, n) => F(g, n).guarded?.[g.night - 1] || 0);
   return solo({
     id, role: o.role || '守卫', title: o.title || '守卫请睁眼', who: o.who,
     text: (g, n) => (last(g, n) ? `昨晚你守了 ${last(g, n)} 号，今晚不能再守他` : ''),
@@ -204,6 +206,7 @@ export function guard(o = {}) {
     act(g, n, form, [t]) {
       const f = F(g, n);
       (f.guarded = f.guarded || {})[g.night] = form === 'guard' ? t : 0;
+      (g.mem.guardLog = g.mem.guardLog || {})[g.night] = form === 'guard' ? t : 0;
       if (form === 'guard') {
         const r = aim(g, n, t, '守卫', { skill: '守护' });
         if (r) g.nd.guard[r] = (g.nd.guard[r] || 0) + 1;

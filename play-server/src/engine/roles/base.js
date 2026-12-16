@@ -27,6 +27,7 @@ export function boomAct(g, n, opts = {}) {
 // F(n).gun: the 开枪状态 told at dawn ('正常' | '中毒' | '异常'); a night death needs '正常'.
 export function gunOK(g, n, st) {
   if (F(g, n).gunBan) return false;
+  if (st.night && F(g, n).nightGunBan) return false;
   if (st.night) return (F(g, n).gun || '正常') === '正常';
   return true;
 }

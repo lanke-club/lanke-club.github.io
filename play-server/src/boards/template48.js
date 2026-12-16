@@ -17,7 +17,7 @@ const apostle = () => solo({ id: 'apostle', role: '邪恶使徒', title: '邪恶
     if (form === 'poison') { F(g, n).poisonUsed = g.night; kill(g, aim(g, n, t, '魔水'), 'poison', '魔水'); return result(g, 'apostle', n, `你毒杀了 ${t} 号`); }
     result(g, 'apostle', n, '你今晚没有发动技能');
   } });
-const templar = () => solo({ id: 'templar', title: '护教军请睁眼', who: (g) => seatsOf(g, '护教军').filter((n) => g.alive[n] && g.mem.redeem?.night === g.night),
+export const templar = () => solo({ id: 'templar', title: '护教军请睁眼', who: (g) => seatsOf(g, '护教军').filter((n) => g.alive[n] && g.mem.redeem?.night === g.night),
   text: (g) => `你可以击杀：${g.mem.redeem.cands.join('、')} 号`,
   forms: (g) => [{ id: 'kill', label: '击杀', danger: true, ...T(g.mem.redeem.cands.filter((x) => g.alive[x])) }, { id: 'pass', label: '不击杀' }],
   act(g, n, form, [t]) { if (form !== 'kill') return result(g, 'templar', n, '你今晚没有击杀'); kill(g, aim(g, n, t, '护教军'), 'kill', '护教军'); result(g, 'templar', n, `你击杀了 ${t} 号`); } });
@@ -34,8 +34,9 @@ export default {
     if (d && d.cause !== 'boom' && a && g.alive[a] && !F(g, a).sacLost) { Object.assign(F(g, a), { sacLost: true, poisonOK: true }); tell(g, a, `被献祭的 ${s.t} 号已死亡，你获得【魔水】，永久失去「献祭」能力`); }
   },
   afterTally: (g, rec) => [rec.kind === 'exile' || rec.kind === 'pk' ? { type: 'window', wid: 'redeem', rec, secs: 10 } : null],
-  windows: {
-    redeem: {
+  windows: { get redeem() { return redeemDef; } },
+};
+export const redeemDef = {
       who: (g, st) => (st.rec.leaders.length === 1 ? seatsOf(g, '护教军').filter((n) => g.alive[n] && !F(g, n).redeemUsed && !F(g, n).lost) : []),
       prompt: (g, n, st) => ({ title: '护教军', text: `${st.rec.leaders[0]} 号即将被放逐`, forms: [{ id: 'redeem', label: '翻牌救赎' }, { id: 'pass', label: '不发动' }] }),
       use(g, n, form, t, st) {
@@ -50,7 +51,5 @@ export default {
         const pkMates = st.rec.kind === 'pk' ? st.rec.cands.filter((c) => c !== x) : [];
         g.mem.redeem = { night: g.night + 1, cands: [...new Set([...voters, ...pkMates])].filter((v) => v !== n) };
       },
-    },
-  },
 };
 export { living, say };
