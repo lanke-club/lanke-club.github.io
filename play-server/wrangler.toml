@@ -1,0 +1,20 @@
+name = "lanke-play"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+# Served at play.lanke.fun (Cloudflare creates the DNS record on first deploy).
+routes = [{ pattern = "play.lanke.fun", custom_domain = true }]
+
+# One Durable Object per room: it holds the seats and the dealt roles, and talks to every
+# player's browser over a WebSocket. Roles never leave it except to the player they belong to.
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[vars]
+# Pages allowed to open rooms (the site and local Jekyll).
+ALLOWED_ORIGINS = "https://lanke.fun,http://127.0.0.1:4000,http://localhost:4000,http://127.0.0.1:4011"

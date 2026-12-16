@@ -16,7 +16,7 @@ archives:
     圆月大会: 圆月大会
     圆月大会/第二届圆月大会: 第二届圆月大会
 
-exclude: [README.md, Gemfile, Gemfile.lock, vendor, .github, tools]
+exclude: [README.md, Gemfile, Gemfile.lock, vendor, .github, tools, play-server]
 
 defaults:
   - scope: { path: "", type: posts }

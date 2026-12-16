@@ -1,0 +1,376 @@
+---
+layout: page
+title: 狼人杀房间
+permalink: /play/
+---
+{%- comment -%}
+  The online room that stands in for the 上帝: 开房间、入座、发身份、状态面板.
+  The room itself lives in play-server/ (a Cloudflare Worker); this page is only its screen.
+  Boards and role cards come from /play/boards.json and /play/roles.json (_plugins/play_boards.rb).
+{%- endcomment -%}
+<div id="lk-play">
+<noscript>需要开启 JavaScript。</noscript>
+
+<div id="lk-p-home" hidden>
+<h3>加入房间</h3>
+<p><input id="lk-p-code" class="lk-p-input" maxlength="4" placeholder="房间号（4 个字母）" autocomplete="off"> <button id="lk-p-join" class="lk-p-btn">进入</button></p>
+
+<h3>开房间</h3>
+<p>板子：<select id="lk-p-board" class="lk-p-input"></select> <a id="lk-p-board-link" href="#" target="_blank">查看版型说明</a></p>
+<div class="lk-jl-scroll">
+<table class="lk-jl-table" id="lk-p-roles">
+<thead><tr><th>角色</th><th>阵营</th><th>数量</th><th>不与狼队见面</th><th></th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+<p><button id="lk-p-addrole" class="lk-p-btn lk-p-light">＋ 加一个角色</button> <span id="lk-p-count"></span></p>
+<p><label><input type="checkbox" id="lk-p-meet" checked> 狼人互相知道队友（首夜见面）</label></p>
+<p>房主：<label><input type="radio" name="lk-p-host" value="seat" checked> 我也上桌玩（看不到别人身份）</label>
+<label><input type="radio" name="lk-p-host" value="god"> 我当上帝，不上桌（能看到所有身份）</label></p>
+<p><button id="lk-p-create" class="lk-p-btn">开房间</button></p>
+</div>
+
+<div id="lk-p-room" hidden>
+<p class="lk-jl-meta">房间 <strong id="lk-p-rcode"></strong> · <span id="lk-p-conn">连接中…</span> ·
+<a href="#" id="lk-p-copy">复制邀请链接</a> · <a href="/play/">离开</a></p>
+<p><span id="lk-p-gameline"></span><br><span id="lk-p-lineup" class="lk-p-lineup"></span></p>
+
+<div id="lk-p-card" class="lk-p-card" hidden>
+<button id="lk-p-peek" class="lk-p-btn">查看我的身份</button>
+<span class="lk-p-note">共享屏幕时不要点开</span>
+<div id="lk-p-secret" hidden></div>
+</div>
+
+<div id="lk-p-sitbox" class="lk-p-card" hidden>
+<p>点一个空座位入座。名字：<input id="lk-p-name" class="lk-p-input" list="lk-p-names" maxlength="20" placeholder="你的名字"></p>
+<datalist id="lk-p-names"></datalist>
+</div>
+
+<div id="lk-p-seats" class="lk-p-seats"></div>
+
+<div id="lk-p-vote" class="lk-p-card" hidden></div>
+
+<div id="lk-p-owner" class="lk-p-card" hidden>
+<h3>房主操作</h3>
+<div id="lk-p-owner-lobby">
+<p><button id="lk-p-deal" class="lk-p-btn">发身份</button> <span class="lk-p-note">所有座位坐满后才能发。点座位上的「请离」可以清空座位，「设为房主」把房主交给别人。</span></p>
+</div>
+<div id="lk-p-owner-game">
+<p>阶段：<button class="lk-p-btn lk-p-light" id="lk-p-prev">‹</button> <strong id="lk-p-phase"></strong> <button class="lk-p-btn lk-p-light" id="lk-p-next">›</button></p>
+<div class="lk-p-votectl">
+<p>投票：<select id="lk-p-vkind" class="lk-p-input"><option value="exile">放逐投票</option><option value="sheriff">警长竞选</option><option value="pk">平票 PK</option></select>
+<input id="lk-p-vsecs" class="lk-p-input" type="number" min="5" max="120" value="15" style="width:4.5em"> 秒
+<button id="lk-p-vstart" class="lk-p-btn">发起投票</button> <button id="lk-p-vclose" class="lk-p-btn lk-p-light">提前结束</button> <span id="lk-p-vpk"></span></p>
+<p id="lk-p-vcands-row">候选人（警长竞选选上警的人，PK 选台上的人）：<span id="lk-p-vcands"></span></p>
+</div>
+<p class="lk-p-note">投票结果会自动决定放逐和警长。座位上的「出局」「警长」按钮用来补记夜里的死亡和纠错；有人换了电脑或手机，点「换设备」后让他重新点自己的座位、填同样的名字。</p>
+<p>结束：<select id="lk-p-result" class="lk-p-input"><option>好人阵营胜利</option><option>狼人阵营胜利</option><option>第三方胜利</option><option>其他</option></select>
+<button id="lk-p-reveal" class="lk-p-btn">结束并公布身份</button></p>
+</div>
+<div id="lk-p-owner-over">
+<p><button id="lk-p-again" class="lk-p-btn">同一板子再来一局</button> <span class="lk-p-note">座位保留，重新发身份。</span></p>
+</div>
+</div>
+
+<div id="lk-p-history" hidden><h3>票型</h3><div class="lk-jl-scroll"><table class="lk-jl-table lk-jl-votes" id="lk-p-htable"></table></div></div>
+
+<details class="lk-p-log"><summary>记录</summary><ol id="lk-p-log"></ol></details>
+<p id="lk-p-error" class="lk-p-error" hidden></p>
+</div>
+</div>
+
+<script>
+(function () {
+  var API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://127.0.0.1:8787' : 'https://play.lanke.fun';
+  var $ = function (id) { return document.getElementById('lk-p-' + id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
+  var token = localStorage.getItem('lk-play-token');
+  if (!token) {
+    token = Array.from(crypto.getRandomValues(new Uint8Array(18)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    localStorage.setItem('lk-play-token', token);
+  }
+  var boards = [], roleCards = {};
+  var get = function (u) { return fetch(u).then(function (r) { return r.json(); }); };
+  var code = (new URLSearchParams(location.search).get('r') || '').toUpperCase();
+
+  function showError(msg) {
+    var e = $('error'); e.textContent = msg; e.hidden = !msg;
+    if (msg) setTimeout(function () { if (e.textContent === msg) e.hidden = true; }, 5000);
+  }
+
+  // ---------------- home: create / join ----------------
+  function home() {
+    $('home').hidden = false;
+    $('join').onclick = function () {
+      var c = $('code').value.trim().toUpperCase();
+      if (/^[A-Z]{4}$/.test(c)) location.search = '?r=' + c;
+    };
+    $('code').onkeydown = function (e) { if (e.key === 'Enter') $('join').onclick(); };
+    get('/play/boards.json').then(function (list) {
+      boards = list;
+      var sel = $('board'), groups = {};
+      list.forEach(function (b, i) {
+        var g = groups[b.book] || (groups[b.book] = document.createElement('optgroup'));
+        g.label = b.book;
+        var o = document.createElement('option'); o.value = i; o.textContent = b.name; g.appendChild(o);
+      });
+      Object.keys(groups).forEach(function (k) { sel.appendChild(groups[k]); });
+      var o = document.createElement('option'); o.value = 'custom'; o.textContent = '自定义（从空白开始）'; sel.appendChild(o);
+      sel.onchange = function () { fillRoles(sel.value === 'custom' ? [] : boards[sel.value].roles); };
+      fillRoles(list[0].roles);
+    });
+    $('addrole').onclick = function () { addRow({ name: '', count: 1, camp: '好' }); count(); };
+    $('create').onclick = create;
+  }
+  function fillRoles(roles) {
+    $('roles').tBodies[0].innerHTML = '';
+    roles.forEach(addRow);
+    var b = boards[$('board').value];
+    var link = $('board-link');
+    link.hidden = !b;
+    if (b) link.href = ({ '经典版型': '/classic-templates/', '扩展版型': '/extention-templates/', '原创版型': '/lanke-templates/', '第三方版型': '/third-party-templates/' }[b.book] || '/') + '#' + b.id;
+    count();
+  }
+  function addRow(r) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><input class="lk-p-input lk-p-rname" maxlength="20"></td>' +
+      '<td><select class="lk-p-input lk-p-rcamp"><option value="好">好人</option><option value="狼">狼人</option><option value="三">第三方</option></select></td>' +
+      '<td><input class="lk-p-input lk-p-rcount" type="number" min="0" max="12" style="width:4em"></td>' +
+      '<td><input type="checkbox" class="lk-p-ralone"></td><td><a href="#" class="lk-p-rdel">删除</a></td>';
+    tr.querySelector('.lk-p-rname').value = r.name;
+    tr.querySelector('.lk-p-rname').dataset.role = r.role || '';
+    tr.querySelector('.lk-p-rcamp').value = r.camp;
+    tr.querySelector('.lk-p-rcount').value = r.count;
+    tr.querySelector('.lk-p-ralone').checked = !!r.alone;
+    tr.querySelector('.lk-p-rdel').onclick = function (e) { e.preventDefault(); tr.remove(); count(); };
+    tr.querySelector('.lk-p-rcount').oninput = count;
+    tr.querySelector('.lk-p-rname').oninput = function () { this.dataset.role = ''; };
+    $('roles').tBodies[0].appendChild(tr);
+  }
+  function readRoles() {
+    return Array.from($('roles').tBodies[0].rows).map(function (tr) {
+      var n = tr.querySelector('.lk-p-rname');
+      return { name: n.value.trim(), role: n.dataset.role || n.value.trim(), camp: tr.querySelector('.lk-p-rcamp').value,
+               count: +tr.querySelector('.lk-p-rcount').value || 0, alone: tr.querySelector('.lk-p-ralone').checked };
+    }).filter(function (r) { return r.name && r.count > 0; });
+  }
+  function count() {
+    var n = readRoles().reduce(function (a, r) { return a + r.count; }, 0);
+    $('count').textContent = '共 ' + n + ' 人';
+  }
+  function create() {
+    var sel = $('board'), b = boards[sel.value];
+    var body = { token: token, board: { name: b ? b.name : '自定义板子', id: b ? b.id : '', roles: readRoles() },
+                 wolvesMeet: $('meet').checked, hostSeated: document.querySelector('input[name=lk-p-host]:checked').value === 'seat' };
+    $('create').disabled = true;
+    fetch(API + '/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.code) location.search = '?r=' + d.code; else { showError(d.error || '开房间失败'); $('create').disabled = false; } })
+      .catch(function () { showError('连不上房间服务器'); $('create').disabled = false; });
+  }
+
+  // ---------------- room ----------------
+  var ws, state, retry = 0, peek = false;
+  function room() {
+    $('room').hidden = false;
+    $('rcode').textContent = code;
+    document.title = '房间 ' + code + ' – 烂柯游艺社';
+    $('copy').onclick = function (e) {
+      e.preventDefault();
+      var link = location.origin + '/play/?r=' + code;
+      navigator.clipboard.writeText(link).then(function () { $('copy').textContent = '已复制'; });
+    };
+    $('name').value = localStorage.getItem('lk-play-name') || '';
+    get('/play/players.json').then(function (names) {
+      $('names').innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    });
+    get('/play/roles.json').then(function (r) { roleCards = r; if (state) render(); });
+    $('peek').onclick = function () { peek = !peek; render(); };
+    $('deal').onclick = function () { send({ t: 'deal' }); };
+    $('next').onclick = function () { send({ t: 'phase', phase: step(state.room.phase, 1) }); };
+    $('prev').onclick = function () { send({ t: 'phase', phase: step(state.room.phase, -1) }); };
+    $('reveal').onclick = function () { if (confirmTwice(this)) send({ t: 'reveal', result: $('result').value }); };
+    $('again').onclick = function () { send({ t: 'again' }); };
+    $('vkind').onchange = function () { renderCands(); };
+    $('vstart').onclick = function () {
+      var c = Array.from($('vcands').querySelectorAll('input:checked')).map(function (x) { return +x.value; });
+      send({ t: 'vote', kind: $('vkind').value, candidates: c, seconds: +$('vsecs').value || 15 });
+    };
+    $('vclose').onclick = function () { send({ t: 'closevote' }); };
+    setInterval(tick, 250);
+    connect();
+  }
+  // 第1夜 → 第1天 → 第2夜 → …
+  function step(p, d) {
+    var m = /第(\d+)(夜|天)/.exec(p || '') || [0, 1, '夜'];
+    var i = (m[1] - 1) * 2 + (m[2] === '天' ? 1 : 0) + d;
+    if (i < 0) i = 0;
+    return '第' + (Math.floor(i / 2) + 1) + (i % 2 ? '天' : '夜');
+  }
+  // A button that has to be clicked twice within 3 seconds (no browser confirm dialogs).
+  function confirmTwice(btn) {
+    if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; return true; }
+    btn.dataset.label = btn.textContent; btn.dataset.armed = 1; btn.textContent = '再点一次确认';
+    setTimeout(function () { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.label; } }, 3000);
+    return false;
+  }
+  function connect() {
+    ws = new WebSocket(API.replace(/^http/, 'ws') + '/api/rooms/' + code + '/ws?token=' + token);
+    ws.onopen = function () { retry = 0; $('conn').textContent = '已连接'; };
+    ws.onmessage = function (e) {
+      var m = JSON.parse(e.data);
+      if (m.t === 'state') { state = m; render(); } else if (m.t === 'error') showError(m.error);
+    };
+    ws.onclose = function (e) {
+      if (e.code === 4004) { $('conn').textContent = '房间不存在或已过期'; return; }
+      $('conn').textContent = '断线，正在重连…';
+      setTimeout(connect, Math.min(10000, 500 * Math.pow(2, retry++)));
+    };
+    ws.onerror = function () { if (!state) $('conn').textContent = '房间不存在、已过期，或连不上服务器'; };
+  }
+  function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); else showError('还没连上，请稍等'); }
+
+  function roleText(r) {
+    if (!r) return '';
+    var card = roleCards[r.role] || roleCards[r.name] || {};
+    var rules = esc(card.rules || '').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+    return (card.icon ? '<img src="' + esc(card.icon) + '" alt="" class="lk-p-icon">' : '') +
+      '<p class="lk-p-rolename">' + esc(r.name) + ' <span class="lk-p-camp">' + ({ '狼': '狼人阵营', '好': '好人阵营', '三': '第三方' }[r.camp]) + '</span></p>' +
+      (rules ? '<p class="lk-p-rules">' + rules + '</p>' : '');
+  }
+
+  var skew = 0; // server clock − local clock
+  function tick() {
+    var v = state && state.room.vote, el = document.getElementById('lk-p-left');
+    if (v && v.open && el) el.textContent = Math.max(0, Math.ceil((v.deadline - Date.now() - skew) / 1000)) + ' 秒';
+  }
+  function renderCands() {
+    if (!state) return;
+    var R = state.room, kind = $('vkind').value, keep = {};
+    Array.from($('vcands').querySelectorAll('input:checked')).forEach(function (x) { keep[x.value] = 1; });
+    $('vcands-row').hidden = kind === 'exile';
+    $('vcands').innerHTML = R.seats.filter(function (x) { return !x.dead; }).map(function (x) {
+      return '<label class="lk-p-chip"><input type="checkbox" value="' + x.seat + '"' + (keep[x.seat] ? ' checked' : '') + '> ' + x.seat + '</label>';
+    }).join(' ');
+  }
+  function renderVote() {
+    var R = state.room, Y = state.you, v = R.vote, box = $('vote');
+    box.hidden = !v || R.status === 'lobby';
+    if (!box.hidden) {
+      var name = function (n) { return n + ' 号' + (R.seats[n - 1].name ? ' ' + esc(R.seats[n - 1].name) : ''); };
+      var h = '<h3>' + esc(v.label) + (v.kind === 'sheriff' ? ' · 警长竞选' : v.kind === 'pk' ? ' · PK' : ' · 放逐投票') + '</h3>';
+      if (v.open) {
+        h += '<p>剩余 <strong id="lk-p-left"></strong> · 已投 ' + v.voted.length + ' / ' + v.voters.length + '</p>';
+        if (Y.canVote) {
+          h += '<p>' + (Y.ballot === undefined ? '请投票（投完前可以改）：' : Y.ballot ? '你投了 <strong>' + Y.ballot + ' 号</strong>，可以改：' : '你选择了<strong>弃票</strong>，可以改：') + '</p><p class="lk-p-ballots">' +
+            v.candidates.map(function (n) { return '<button class="lk-p-btn' + (Y.ballot === n ? '' : ' lk-p-light') + '" data-b="' + n + '">' + name(n) + '</button>'; }).join(' ') +
+            ' <button class="lk-p-btn' + (Y.ballot === 0 ? '' : ' lk-p-light') + '" data-b="0">弃票</button></p>';
+        } else h += '<p class="lk-p-note">' + (Y.seat && v.candidates.indexOf(Y.seat) >= 0 ? '你是候选人，这轮不投票。' : '你这轮不投票。') + '</p>';
+        h += '<p class="lk-p-note">候选：' + v.candidates.map(name).join('、') + '。票型在投票结束时同时公布。</p>';
+      } else {
+        var by = {};
+        v.voters.forEach(function (n) { var t = v.ballots[n] || 0; (by[t] = by[t] || []).push(n); });
+        h += '<p><strong>' + esc(v.outcome) + '</strong></p><ul>' + Object.keys(by).sort(function (a, b) { return (v.tally[b] || 0) - (v.tally[a] || 0); }).map(function (t) {
+          return '<li>' + (t === '0' ? '弃票' : name(+t) + '（' + v.tally[t] + ' 票）') + '：' + by[t].map(function (n) { return n + (R.sheriff === n && v.kind !== 'sheriff' ? '（警长）' : ''); }).join('、') + '</li>';
+        }).join('') + '</ul>';
+      }
+      box.innerHTML = h;
+      Array.from(box.querySelectorAll('button[data-b]')).forEach(function (b) {
+        b.onclick = function () { var t = +b.dataset.b; send(t ? { t: 'ballot', target: t } : { t: 'ballot', target: 0, abstain: true }); };
+      });
+      tick();
+    }
+    // owner: one-click PK after a tie
+    if (Y.isOwner) {
+      $('vclose').hidden = !(v && v.open);
+      $('vstart').disabled = !!(v && v.open);
+      $('vpk').innerHTML = v && !v.open && v.needPk ? '<button class="lk-p-btn" id="lk-p-dopk">发起 PK（' + v.needPk.join('、') + ' 号）</button>' : '';
+      if (v && !v.open && v.needPk) $('dopk').onclick = function () {
+        send({ t: 'vote', kind: v.kind === 'sheriff' ? 'sheriff' : 'pk', round: 2, candidates: v.needPk, seconds: +$('vsecs').value || 15 });
+      };
+    }
+    // 票型 history, laid out like the 赛况 pages
+    var hist = R.votes || [];
+    $('history').hidden = !hist.length;
+    if (hist.length) {
+      $('htable').innerHTML = '<thead><tr><th></th>' + R.seats.map(function (x) { return '<th>' + x.seat + '</th>'; }).join('') + '<th>结果</th></tr></thead><tbody>' +
+        hist.map(function (row) {
+          return '<tr><th>' + esc(row.label) + '</th>' + R.seats.map(function (x) { var c = row.cast[x.seat]; return '<td>' + (c === undefined ? '-' : esc(c)) + '</td>'; }).join('') + '<td style="text-align:left">' + esc(row.outcome) + '</td></tr>';
+        }).join('') + '</tbody>';
+    }
+  }
+
+  function render() {
+    skew = state.now ? state.now - Date.now() : 0;
+    var R = state.room, Y = state.you, owner = Y.isOwner, playing = R.status === 'dealt';
+    $('gameline').innerHTML = '第 ' + R.game + ' 局 · ' + esc(R.board.name) +
+      (R.status === 'lobby' ? ' · 等待入座' : R.status === 'dealt' ? ' · <strong>' + esc(R.phase) + '</strong>' : ' · 已结束' + (R.result ? '：' + esc(R.result) : '')) +
+      (Y.god ? ' · 你是上帝' : '');
+    $('lineup').textContent = R.board.roles.map(function (r) { return r.count + ' ' + r.name; }).join('，') +
+      (R.wolvesMeet ? '' : '（狼人互不见面）');
+
+    // my card
+    var mine = Y.role;
+    $('card').hidden = !mine;
+    if (mine) {
+      $('peek').textContent = peek ? '收起身份' : '查看我的身份';
+      $('secret').hidden = !peek;
+      var mates = Y.wolves ? (Y.wolves.length ? '<p><strong>你的狼队友：</strong>' + Y.wolves.map(function (w) { return w.seat + ' 号 ' + esc(w.name) + '（' + esc(w.role) + '）'; }).join('，') + '</p>' : '<p>你没有能见面的狼队友。</p>') : '';
+      if (mine.camp === '狼' && mine.alone) mates = '<p>你不与狼队见面。</p>';
+      $('secret').innerHTML = roleText(mine) + mates;
+    }
+
+    // seats
+    var canSit = !Y.god && (R.status === 'lobby' ? true : !Y.seat);
+    $('sitbox').hidden = !canSit || !!Y.seat && R.status !== 'lobby';
+    $('seats').innerHTML = R.seats.map(function (s) {
+      var me = s.seat === Y.seat;
+      var cls = 'lk-p-seat' + (me ? ' lk-p-me' : '') + (s.dead ? ' lk-p-dead' : '') + (!s.name ? ' lk-p-empty' : '');
+      var h = '<div class="' + cls + '"><div class="lk-p-num">' + s.seat + (R.sheriff === s.seat ? ' <span class="lk-p-badge">警长</span>' : '') + (s.owner ? ' <span class="lk-p-badge lk-p-host">房主</span>' : '') + '</div>';
+      h += '<div class="lk-p-who">' + (s.name ? esc(s.name) + (me ? '（你）' : '') : '空位') + '</div>';
+      h += '<div class="lk-p-state">' + (s.dead ? '出局 · ' + esc(s.dead) : s.name ? (s.online ? '在线' : '离线') : '') + '</div>';
+      if (s.role) h += '<div class="lk-p-seatrole lk-p-c' + ({ '狼': 'w', '好': 'g', '三': 't' }[s.role.camp]) + '">' + esc(s.role.name) + '</div>';
+      var acts = [];
+      if (canSit && (!s.taken || me) && (R.status === 'lobby' || (!s.taken && s.name))) acts.push(['sit', me ? '改名' : '坐这里']);
+      if (me && R.status === 'lobby') acts.push(['stand', '离座']);
+      if (owner && R.status === 'lobby' && s.taken && !me) acts.push(['kick', '请离']);
+      if (owner && s.taken && !me) acts.push(['owner', '设为房主']);
+      if (owner && playing) { acts.push(['dead', s.dead ? '复活' : '出局']); acts.push(['sheriff', R.sheriff === s.seat ? '撕警徽' : '警长']); }
+      if (owner && R.status !== 'lobby' && s.taken && !me) acts.push(['unbind', '换设备']);
+      h += '<div class="lk-p-acts">' + acts.map(function (a) { return '<a href="#" data-a="' + a[0] + '" data-s="' + s.seat + '">' + a[1] + '</a>'; }).join(' ') + '</div>';
+      return h + '</div>';
+    }).join('');
+    Array.from($('seats').querySelectorAll('a[data-a]')).forEach(function (a) {
+      a.onclick = function (e) {
+        e.preventDefault();
+        var t = a.dataset.a, n = +a.dataset.s, seat = R.seats[n - 1];
+        if (t === 'sit') {
+          var name = $('name').value.trim();
+          if (!name) { showError('先在上面填名字'); $('name').focus(); return; }
+          localStorage.setItem('lk-play-name', name);
+          send({ t: 'sit', seat: n, name: name });
+        } else if (t === 'dead') send({ t: 'dead', seat: n, dead: !seat.dead });
+        else if (t === 'owner') { if (confirmTwice(a)) send({ t: 'owner', seat: n }); }
+        else if (t === 'sheriff') send({ t: 'sheriff', seat: R.sheriff === n ? null : n });
+        else send({ t: t, seat: n });
+      };
+    });
+
+    // owner panel
+    $('owner').hidden = !owner;
+    $('owner-lobby').hidden = R.status !== 'lobby';
+    $('owner-game').hidden = !playing;
+    $('owner-over').hidden = R.status !== 'over';
+    $('phase').textContent = R.phase;
+    if (owner && playing && !$('vcands').childElementCount) renderCands();
+    if (owner && playing && $('vcands').childElementCount !== R.seats.filter(function (x) { return !x.dead; }).length) renderCands();
+    renderVote();
+
+    $('log').innerHTML = R.log.slice().reverse().map(function (l) {
+      return '<li>' + new Date(l.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) + ' ' + esc(l.text) + '</li>';
+    }).join('');
+  }
+
+  if (/^[A-Z]{4}$/.test(code)) room(); else home();
+})();
+</script>
