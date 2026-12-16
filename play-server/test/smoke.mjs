@@ -1,7 +1,7 @@
 // End-to-end check against `npm run dev`: open a 12-seat room, seat 12 players, deal, check
 // that each player sees only their own role and wolves see their teammates, then mark a death.
 const BASE = process.env.BASE || 'http://127.0.0.1:8787';
-const ORIGIN = 'http://127.0.0.1:4011';
+const ORIGIN = process.env.ORIGIN || 'http://127.0.0.1:4011';
 const tok = (i) => `test-token-${i}-` + 'x'.repeat(20);
 const board = { name: '预女猎白', roles: [
   { name: '普狼', role: '普通狼人', count: 4, camp: '狼' }, { name: '村民', role: '普通村民', count: 4, camp: '好' },

@@ -128,7 +128,7 @@ permalink: /play/
     var b = boards[$('board').value];
     var link = $('board-link');
     link.hidden = !b;
-    if (b) link.href = ({ '经典版型': '/classic-templates/', '扩展版型': '/extention-templates/', '原创版型': '/lanke-templates/', '第三方版型': '/third-party-templates/' }[b.book] || '/') + '#' + b.id;
+    if (b) link.href = (b.page || '/') + '#' + b.id;
     count();
   }
   function addRow(r) {

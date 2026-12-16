@@ -33,7 +33,7 @@ module Lanke
             list = parse(s['lineup'], by_anchor)
             next if list.empty?
             boards << { 'id' => s['id'], 'name' => s['name'].to_s.gsub(/<[^>]+>.*/m, '').strip,
-                        'book' => book['title'], 'roles' => list, 'order' => s['order'] }
+                        'book' => book['title'], 'page' => book['page'], 'roles' => list, 'order' => s['order'] }
           end
         end
         site.pages << json_page(site, 'boards.json', boards)

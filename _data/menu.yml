@@ -20,6 +20,8 @@
       url: /角色图标/
     - title: 烂柯小讲堂
       url: https://www.zhihu.com/column/c_1158046349202284544
+- title: 线上房间
+  url: /play/
 - title: 第八届金狼杯
   url: /jinlang/s8/
   children:
