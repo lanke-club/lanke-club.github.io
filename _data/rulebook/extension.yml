@@ -104,7 +104,7 @@ setups:
 - id: template29
   number: 29
   name: 血月使徒 - 预女猎白
-  lineup: 1 [血月使徒](#blood-moon)，3 [普狼](#werewolf)；4 [村民](#villager)，1 [预言家](#seer)，1 [女巫](#witch)，1 [猎魔人](#demon-hunter)，1 [守卫](#guard)
+  lineup: 1 [血月使徒](#blood-moon)，3 [普狼](#werewolf)；4 [村民](#villager)，1 [预言家](#seer)，1 [女巫](#witch)，1 [猎魔人](#demon-hunter)，1 [白痴](#moron)
   order: 普狼和血月使徒，预言家，女巫，猎魔人，白痴
   blocks:
   - role: 血月使徒
