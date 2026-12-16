@@ -21,4 +21,8 @@
     - title: 烂柯小讲堂
       url: https://www.zhihu.com/column/c_1158046349202284544
 - title: 第八届金狼杯
-  url: https://forested-chips-c85.notion.site/21779a8b59788011b00af0a842aa8435?pvs=143
+  url: /jinlang/s8/
+  children:
+    - { title: 天梯榜, url: /jinlang/s8/ }
+    - { title: 赛况, url: /jinlang/s8/games/ }
+    - { title: 赛制文件（Notion）, url: "https://forested-chips-c85.notion.site/21779a8b59788011b00af0a842aa8435?pvs=143" }

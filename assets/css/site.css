@@ -51,3 +51,17 @@
 
 /* --- 角色全册 page header lines on most chapters ------------------------------------- */
 .elementor .elementor-element.lk-size-16 p { font-size: 16px; font-style: normal; font-weight: 400; }
+
+/* --- 金狼杯 ladder / 赛况 (_layouts/jinlang-*.html) ------------------------------------ */
+.lk-jl-meta { color: #666; }
+.lk-jl-scroll { overflow-x: auto; margin-bottom: 1.5em; }
+.lk-jl-table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.lk-jl-table th, .lk-jl-table td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; white-space: nowrap; }
+.lk-jl-table th { background: #f5f5f5; }
+.lk-jl-table tbody tr:nth-child(even) { background: #fafafa; }
+.lk-jl-table tr.lk-jl-win td { background: #eef6ee; }
+.lk-jl-table td.lk-jl-wrap { white-space: normal; min-width: 260px; }
+.lk-jl-votes th, .lk-jl-votes td { text-align: center; }
+.lk-jl-tag { font-size: 12px; background: #3B86B6; color: #fff; border-radius: 3px; padding: 1px 5px; }
+.lk-jl-filter { width: 100%; max-width: 360px; padding: 6px 10px; }
+.lk-jl-recap { line-height: 1.8; }

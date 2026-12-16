@@ -77,6 +77,36 @@ add `notes:` for text between the dividers. The post appears automatically in
 Same as above but with `layout: post`, `categories: [lanke-news]`, and the text written
 below the closing `---` — HTML in a `.html` file, or Markdown if you name the file `.md`.
 
+### 金狼杯赛况与天梯（第八届起）
+
+Each game is one file, `_data/games/s8/<局号>.yml` (局号 = 月日 + 场次, e.g. `06281`):
+
+```yaml
+id: "06281"
+order: 1                 # season order; 连胜 etc. are counted in this order
+season: 8
+date: 2025-06-28
+board: 熊女猎白
+host: 李宗泽
+result: 好人阵营          # shown as 胜方
+third_party: false       # true → 胜分/奖励翻倍、不计勋章
+players:
+  - {seat: 3, name: 胡雨章, role: 猎人, win: true, award: MVP, medals: [十字准星, 不怒自威]}
+  - {seat: 6, name: 汪浩然, role: 狼人, win: false, award: SVP}   # SVP = 鼓励奖
+votes:                   # one entry per row of the 票型 table
+  - label: 警徽
+    cast: {1: 上警, 2: 1, 3: 上警}
+recap: |-
+  第一夜……
+```
+
+The build computes points, 成就 and the 天梯榜 from these files using the scoring rules in
+`_data/seasons/s8.yml` (point values, 天梯称号, and the medal list — an unknown medal name stops
+the build). Player names go through `_data/players.yml` (`aliases` merges spellings); a name
+not listed there is reported as a warning. Pages: `/jinlang/s8/` (天梯榜, `ladder.json` next to
+it), `/jinlang/s8/games/` (list, `?p=名字` filters), `/jinlang/s8/games/<局号>/`.
+The season was imported from Notion once with `tools/import_notion_s8.py`.
+
 ### Change the menu
 
 Edit `_data/menu.yml`. Each item has `title` and `url`; nest items under `children:` for a

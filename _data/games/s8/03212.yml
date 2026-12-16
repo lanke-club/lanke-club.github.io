@@ -1,0 +1,34 @@
+# 03212 花蝴蝶潜行者（完成）
+id: "03212"
+order: 52
+season: 8
+date: 2026-03-21
+board: 花蝴蝶潜行者
+host: 汪浩然
+result: 狼人阵营
+third_party: false
+players:
+  - {seat: 1, name: 张宇翀, role: 狼人, win: true, medals: [钢铁洪流, 群狼盛宴]}
+  - {seat: 2, name: 纪沧海, role: 狼人, win: true, medals: [钢铁洪流, 群狼盛宴]}
+  - {seat: 3, name: 薛晶娜, role: 狼人, win: true, medals: [铁血冲锋, 钢铁洪流, 群狼盛宴]}
+  - {seat: 4, name: 张梓文, role: 花蝴蝶, win: false, medals: [中流砥柱]}
+  - {seat: 5, name: 梓轩, role: 村民, win: false}
+  - {seat: 6, name: 赵昕雷, role: 猎人, win: false}
+  - {seat: 7, name: 梁业, role: 潜行者, win: false, medals: [中流砥柱]}
+  - {seat: 8, name: 刘润泽, role: 村民, win: false}
+  - {seat: 9, name: 刘宜林, role: 村民, win: false}
+  - {seat: 10, name: 宋彦轲, role: 村民, win: false}
+  - {seat: 11, name: 王子夫, role: 预言家, win: false}
+  - {seat: 12, name: 胡雨章, role: 狼人, win: true, medals: [铁血冲锋, 钢铁洪流, 狼人之光, 群狼盛宴]}
+votes:
+  - label: 警徽
+    cast: {1: 11, 2: 上警, 3: 上警, 4: 12, 5: 上警, 6: 11, 7: 12, 8: 11, 9: 11, 10: 上警, 11: 上警, 12: 上警}
+  - label: 第一天
+    cast: {1: 12, 2: 弃票, 3: 11, 4: 11, 5: "-", 6: 11, 7: 6, 8: 11, 9: 11, 10: 11, 11: 12, 12: 11}
+recap: |-
+  第一夜，花蝴蝶标记9号村民，狼队有刀刀杀5号平民。11号预言家查验12号狼人查杀。
+  警长竞选，11号预言家报出12号查杀；12号狼人原地起跳给7发金水。静下好人大多数站对边，预言家获得警徽。
+  第一天白天，11号预言家太困发言出现破绽导致失去好人信任，4号花蝴蝶报出9号金水，7号潜行者跳出身份说要潜心6号猎人。大部分好人站错边，11号预言家被放逐。
+  第二夜，花蝴蝶标记8号村民，潜行者击杀6号猎人，狼人刀杀7号潜行者。67双死狼人绑票获胜。
+
+  本局MVP给12号狼人杀，优秀焊跳发言得到好人信任，非常关键。

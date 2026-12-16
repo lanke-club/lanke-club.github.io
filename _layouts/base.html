@@ -2,7 +2,7 @@
   The page shell: <head>, header, footer and scripts. Every other layout builds on this one.
   The theme's look depends on <body> classes; they are derived from the page's layout:
     builder pages (home, roles, gallery…) → full-width page-builder template, no visible title
-    page → normal page with its title;  post/report → blog post;  archive → category listing
+    page → normal page with its title (or any layout whose page sets `page_kind: page`);  post/report → blog post;  archive → category listing
 {%- endcomment -%}
 {%- assign L = page.layout -%}
 {%- if L == "report" or L == "post" or L == "builder-post" -%}{%- assign kind = "post" -%}
@@ -10,6 +10,7 @@
 {%- elsif L == "page" -%}{%- assign kind = "page" -%}
 {%- else -%}{%- assign kind = "builder" -%}{%- endif -%}
 {%- if L == "post" or L == "page" or L == "archive" -%}{%- assign elementor = false -%}{%- else -%}{%- assign elementor = true -%}{%- endif -%}
+{%- if page.page_kind -%}{%- assign kind = page.page_kind -%}{%- assign elementor = false -%}{%- endif -%}
 {%- capture theme_classes -%}wp-custom-logo wp-theme-astra{% if kind != "archive" %} ast-single-post{% endif %} ast-inherit-site-logo-transparent{% if page.transparent_header %} ast-theme-transparent-header{% endif %} ast-hfb-header ast-desktop {% if kind == "builder" %}ast-page-builder-template{% else %}ast-plain-container{% endif %} ast-no-sidebar astra-3.9.2{% if kind == "page" or kind == "post" %} ast-normal-title-enabled{% endif %} elementor-default elementor-kit-18{% if elementor %} elementor-page{% endif %}{%- endcapture -%}
 {%- case kind -%}
   {%- when "post" -%}{%- capture body_class %}wp-singular post-template-default single single-post single-format-standard ast-blog-single-style-1 {{ theme_classes }}{% endcapture -%}
