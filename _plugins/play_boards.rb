@@ -22,9 +22,15 @@ module Lanke
           next unless v.is_a?(Hash)
           text = v['rules'].to_s
           camp = text[/\A\*\*[^*]+\*\* · (\S+)/, 1]
-          role_json[n] = { 'camp' => camp == '狼' ? '狼' : (camp ? '好' : nil), 'icon' => v['icon'],
+          # 大小狼不见面: special wolves that only gain 狼刀 once the other wolves are dead (石像鬼, 隐狼,
+          # 机械狼…) don't open their eyes with the wolf team; 隐狼 is told the wolves' numbers anyway.
+          meet = if text =~ /其他狼人全部死亡后，你获得技能【(狼刀|猎杀)】|不与其他存活的狼人一起睁眼/
+                   text =~ /告知你其他存活的狼人号码/ ? 'knows' : 'none'
+                 end
+          role_json[n] = { 'camp' => camp == '狼' ? '狼' : (camp ? '好' : nil), 'icon' => v['icon'], 'meet' => meet,
                            'rules' => text.sub(/\A\*\*[^*]+\*\*[^\n]*\n?/, '').strip }
         end
+        @meet = role_json.transform_values { |v| v['meet'] }.compact
         boards = []
         Dir[File.join(site.source, '_data', 'rulebook', '*.yml')].sort.each do |f|
           book = site.data.dig('rulebook', File.basename(f, '.yml')) || {}
@@ -53,7 +59,9 @@ module Lanke
             next unless m
             shown = (m[2] || m[4]).strip.sub(/（.*）\z/, '')
             full = (m[3] && by_anchor[m[3]]) || SHORT[shown] || shown
-            out << { 'name' => shown, 'role' => full, 'count' => m[1].to_i, 'camp' => camp }
+            item = { 'name' => shown, 'role' => full, 'count' => m[1].to_i, 'camp' => camp }
+            item['meet'] = @meet[full] if camp == '狼' && @meet[full]
+            out << item
           end
         end
         out

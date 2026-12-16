@@ -1,6 +1,7 @@
 // 烂柯狼人杀房间后台 — step 1: 开房间、入座、发身份、状态面板.
 //
-// POST /api/rooms                 {token, board:{name, roles:[{name, role, count, camp, alone}]}, wolvesMeet, hostSeated}
+// POST /api/rooms                 {token, board:{name, roles:[{name, role, count, camp, meet}]}, wolvesMeet, hostSeated}
+//                                 meet (wolves only): meet | none (大小狼不见面) | knows (知道狼队、狼队不知道他)
 //                                 → {code}. The caller (房主) is identified by its token from then on.
 // GET  /api/rooms/<code>/ws?token=…  WebSocket. Every change is pushed to every socket as
 //                                 {t:'state', room, you}; `room` is what everyone may see, `you` is
@@ -182,7 +183,7 @@ export class Room {
       const token = clean(b.token, 64);
       const roles = Array.isArray(b?.board?.roles) ? b.board.roles : [];
       const list = roles
-        .map((r) => ({ name: clean(r.name, 20), role: clean(r.role || r.name, 20), count: Math.max(0, Math.min(12, r.count | 0)), camp: ['狼', '好', '三'].includes(r.camp) ? r.camp : '好', alone: !!r.alone }))
+        .map((r) => ({ name: clean(r.name, 20), role: clean(r.role || r.name, 20), count: Math.max(0, Math.min(12, r.count | 0)), camp: ['狼', '好', '三'].includes(r.camp) ? r.camp : '好', meet: ['none', 'knows'].includes(r.meet) ? r.meet : (r.alone ? 'none' : 'meet') }))
         .filter((r) => r.name && r.count > 0);
       const n = list.reduce((a, r) => a + r.count, 0);
       if (token.length < 16) return json({ error: '缺少身份令牌' }, 400);
@@ -408,7 +409,7 @@ export class Room {
         s.votes = [];
         if (m.board && Array.isArray(m.board.roles)) {
           const list = m.board.roles
-            .map((r) => ({ name: clean(r.name, 20), role: clean(r.role || r.name, 20), count: Math.max(0, Math.min(12, r.count | 0)), camp: ['狼', '好', '三'].includes(r.camp) ? r.camp : '好', alone: !!r.alone }))
+            .map((r) => ({ name: clean(r.name, 20), role: clean(r.role || r.name, 20), count: Math.max(0, Math.min(12, r.count | 0)), camp: ['狼', '好', '三'].includes(r.camp) ? r.camp : '好', meet: ['none', 'knows'].includes(r.meet) ? r.meet : (r.alone ? 'none' : 'meet') }))
             .filter((r) => r.name && r.count > 0);
           const n = list.reduce((a, r) => a + r.count, 0);
           if (n !== s.seats.length) return `新板子是 ${n} 人，房间是 ${s.seats.length} 人`;
@@ -434,7 +435,7 @@ export class Room {
       code: s.code,
       game: s.game,
       status: s.status,
-      board: { name: s.board.name, id: s.board.id, roles: s.board.roles.map(({ name, role, count, camp, alone }) => ({ name, role, count, camp, alone })) },
+      board: { name: s.board.name, id: s.board.id, roles: s.board.roles.map(({ name, role, count, camp, meet }) => ({ name, role, count, camp, meet })) },
       wolvesMeet: s.wolvesMeet,
       wolvesMet: !!s.wolvesMet,
       hostSeated: s.hostSeated,
@@ -463,10 +464,12 @@ export class Room {
       const r = roleOf(mine.seat);
       you.role = r;
       you.wolvesMet = !!s.wolvesMet;
-      // 狼人互认: wolves see each other, except roles marked alone (e.g. 机械狼、假面 不与狼队见面).
-      if (r && r.camp === '狼' && !r.alone && s.wolvesMeet && s.wolvesMet) {
+      // 狼人互认, after the wolves first meet. meet: 'meet' sees and is seen by the wolf team;
+      // 'none' (石像鬼、机械狼… 大小狼不见面) neither; 'knows' (隐狼) is told the team but stays hidden from it.
+      const mode = (x) => x.meet || (x.alone ? 'none' : 'meet');
+      if (r && r.camp === '狼' && s.wolvesMeet && s.wolvesMet && mode(r) !== 'none') {
         you.wolves = s.seats
-          .filter((x) => x !== mine && roleOf(x.seat)?.camp === '狼' && !roleOf(x.seat).alone)
+          .filter((x) => x !== mine && roleOf(x.seat)?.camp === '狼' && mode(roleOf(x.seat)) === 'meet')
           .map((x) => ({ seat: x.seat, name: x.name, role: roleOf(x.seat).name }));
       }
     }

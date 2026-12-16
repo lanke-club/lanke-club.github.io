@@ -19,7 +19,7 @@ permalink: /play/
 <p>板子：<select id="lk-p-board" class="lk-p-input"></select> <a id="lk-p-board-link" href="#" target="_blank">查看版型说明</a></p>
 <div class="lk-jl-scroll">
 <table class="lk-jl-table" id="lk-p-roles">
-<thead><tr><th>角色</th><th>阵营</th><th>数量</th><th>不与狼队见面</th><th></th></tr></thead>
+<thead><tr><th>角色</th><th>阵营</th><th>数量</th><th>与狼队见面</th><th></th></tr></thead>
 <tbody></tbody>
 </table>
 </div>
@@ -137,12 +137,16 @@ permalink: /play/
     tr.innerHTML = '<td><input class="lk-p-input lk-p-rname" maxlength="20"></td>' +
       '<td><select class="lk-p-input lk-p-rcamp"><option value="好">好人</option><option value="狼">狼人</option><option value="三">第三方</option></select></td>' +
       '<td><input class="lk-p-input lk-p-rcount" type="number" min="0" max="12" style="width:4em"></td>' +
-      '<td><input type="checkbox" class="lk-p-ralone"></td><td><a href="#" class="lk-p-rdel">删除</a></td>';
+      '<td><select class="lk-p-input lk-p-rmeet"><option value="meet">见面</option><option value="none">不见面</option><option value="knows">知道狼队，狼队不知道他</option></select></td><td><a href="#" class="lk-p-rdel">删除</a></td>';
     tr.querySelector('.lk-p-rname').value = r.name;
     tr.querySelector('.lk-p-rname').dataset.role = r.role || '';
     tr.querySelector('.lk-p-rcamp').value = r.camp;
     tr.querySelector('.lk-p-rcount').value = r.count;
-    tr.querySelector('.lk-p-ralone').checked = !!r.alone;
+    var meet = tr.querySelector('.lk-p-rmeet');
+    meet.value = r.meet || 'meet';
+    var camp = tr.querySelector('.lk-p-rcamp');
+    camp.onchange = function () { meet.hidden = camp.value !== '狼'; };
+    camp.onchange();
     tr.querySelector('.lk-p-rdel').onclick = function (e) { e.preventDefault(); tr.remove(); count(); };
     tr.querySelector('.lk-p-rcount').oninput = count;
     tr.querySelector('.lk-p-rname').oninput = function () { this.dataset.role = ''; };
@@ -152,7 +156,7 @@ permalink: /play/
     return Array.from($('roles').tBodies[0].rows).map(function (tr) {
       var n = tr.querySelector('.lk-p-rname');
       return { name: n.value.trim(), role: n.dataset.role || n.value.trim(), camp: tr.querySelector('.lk-p-rcamp').value,
-               count: +tr.querySelector('.lk-p-rcount').value || 0, alone: tr.querySelector('.lk-p-ralone').checked };
+               count: +tr.querySelector('.lk-p-rcount').value || 0, meet: tr.querySelector('.lk-p-rmeet').value };
     }).filter(function (r) { return r.name && r.count > 0; });
   }
   function count() {
@@ -318,7 +322,8 @@ permalink: /play/
       $('peek').textContent = peek ? '收起身份' : '查看我的身份';
       $('secret').hidden = !peek;
       var mates = mine.camp === '狼' && R.wolvesMeet && !Y.wolvesMet ? '<p class="lk-p-note">狼队友会在狼人首夜睁眼见面时显示。</p>' : Y.wolves ? (Y.wolves.length ? '<p><strong>你的狼队友：</strong>' + Y.wolves.map(function (w) { return w.seat + ' 号 ' + esc(w.name) + '（' + esc(w.role) + '）'; }).join('，') + '</p>' : '<p>你没有能见面的狼队友。</p>') : '';
-      if (mine.camp === '狼' && mine.alone) mates = '<p>你不与狼队见面。</p>';
+      if (mine.camp === '狼' && mine.meet === 'none') mates = '<p>你不与狼队见面，狼队也不知道你是谁。</p>';
+      if (mine.camp === '狼' && mine.meet === 'knows' && Y.wolves) mates = '<p><strong>狼队（他们不知道你）：</strong>' + Y.wolves.map(function (w) { return w.seat + ' 号 ' + esc(w.name) + '（' + esc(w.role) + '）'; }).join('，') + '</p>';
       $('secret').innerHTML = roleText(mine) + mates;
     }
 
