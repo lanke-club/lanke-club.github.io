@@ -1,9 +1,9 @@
-# 02212 恶灵骑士vs守卫（完成）
+# 02212
 id: "02212"
 order: 43
 season: 8
 date: 2026-02-21
-board: 恶灵骑士vs守卫
+board_ref: template12
 host: 宋彦轲
 result: 好人阵营
 third_party: false

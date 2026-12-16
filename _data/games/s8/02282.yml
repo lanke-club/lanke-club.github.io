@@ -1,9 +1,9 @@
-# 02282 天狗vs预女猎月（完成）
+# 02282
 id: "02282"
 order: 45
 season: 8
 date: 2026-02-28
-board: 天狗vs预女猎月
+board_ref: template25
 host: 胡雨章
 result: 狼人阵营
 third_party: false

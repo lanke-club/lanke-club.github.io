@@ -1,9 +1,9 @@
-# 07261 机械狼vs通女猎守（完成）
+# 07261
 id: "07261"
 order: 10
 season: 8
 date: 2025-07-26
-board: 机械狼vs通女猎守
+board_ref: template16
 host: 汪浩然
 result: 狼人阵营
 third_party: false

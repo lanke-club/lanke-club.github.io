@@ -10,7 +10,7 @@ layout: page
 <tbody>
 {%- for g in page.games %}
 {%- capture who %}{% for p in g.players %}{{ p.name }} {% endfor %}{% endcapture %}
-<tr data-search="{{ g.id }} {{ g.board }} {{ who | strip }} {{ g.host }}"><td><a href="{{ g.url }}">{{ g.id }}</a>{% if g.third_party %} <span class="lk-jl-tag">第三方</span>{% endif %}</td><td>{{ g.date | date: "%Y-%m-%d" }}</td><td class="lk-jl-wrap" title="{{ g.board | escape }}">{{ g.board | truncate: 36 }}</td><td>{{ g.result }}</td><td>{% for p in g.mvps %}{{ p.seat }}号{{ p.role }} {{ p.name }}{% unless forloop.last %}<br>{% endunless %}{% endfor %}</td><td>{{ g.host }}</td></tr>
+<tr data-search="{{ g.id }} {{ g.board }} {{ who | strip }} {{ g.host }}"><td><a href="{{ g.url }}">{{ g.id }}</a>{% if g.third_party %} <span class="lk-jl-tag">第三方</span>{% endif %}</td><td>{{ g.date | date: "%Y-%m-%d" }}</td><td>{% if g.board_url %}<a href="{{ g.board_url }}">{{ g.board }}</a>{% else %}{{ g.board }}{% endif %}</td><td>{{ g.result }}</td><td>{% for p in g.mvps %}{{ p.seat }}号{{ p.role }} {{ p.name }}{% unless forloop.last %}<br>{% endunless %}{% endfor %}</td><td>{{ g.host }}</td></tr>
 {%- endfor %}
 </tbody>
 </table>

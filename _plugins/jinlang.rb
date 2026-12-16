@@ -42,6 +42,7 @@ module Lanke
       private
 
       def build_season(site, key, cfg, games, aliases, known)
+        # 板子: board_ref (a rulebook setup id) links to that 版型; board is the plain name otherwise.
         medal_cat = {}
         cat_medals = Hash.new { |h, k| h[k] = [] }
         tier_pts = cfg.dig('points', 'medal_tiers') || {}
@@ -51,6 +52,13 @@ module Lanke
             medal_cat[m['name']] = cat
             cat_medals[cat] << m['name']
             medal_pts[m['name']] = tier_pts[m['tier']].to_i
+          end
+        end
+
+        setups = {}
+        (site.data['rulebook'] || {}).each_value do |book|
+          Array(book['setups']).each do |st|
+            setups[st['id']] = { 'name' => st['name'].to_s.sub(/<.*/m, '').strip, 'url' => "#{book['page']}##{st['id']}" }
           end
         end
 
@@ -65,6 +73,11 @@ module Lanke
           third = g['third_party'] == true
           pts_cfg = cfg.dig('points', third ? 'third_party' : 'normal') || {}
           ach_pts = pts_cfg['achievement'].to_i
+          if g['board_ref']
+            st = setups[g['board_ref']] or raise "金狼杯 #{g['id']}: 版型 #{g['board_ref']} 不在 _data/rulebook/"
+            g['board'] = st['name']
+            g['board_url'] = st['url']
+          end
           g['mvps'] = []
           g['svps'] = []
           Array(g['players']).each do |pl|

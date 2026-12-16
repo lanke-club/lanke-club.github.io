@@ -1,9 +1,9 @@
-# 02211 六耳猕猴vs预女圣僧（完成）
+# 02211
 id: "02211"
 order: 42
 season: 8
 date: 2026-02-21
-board: 六耳猕猴vs.预女圣齐
+board_ref: template52
 host: 胡雨章
 result: 狼人阵营
 third_party: false

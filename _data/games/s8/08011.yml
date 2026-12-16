@@ -1,9 +1,9 @@
-# 08011 狐女猎白（完成）
+# 08011
 id: "08011"
 order: 74
 season: 8
 date: 2026-08-01
-board: 狐女猎白
+board_ref: template17
 host: 王一珺
 result: 狼人阵营
 third_party: false

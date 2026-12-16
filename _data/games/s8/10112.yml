@@ -1,9 +1,9 @@
-# 10112 大灰狼占卜师（完成）
+# 10112
 id: "10112"
 order: 24
 season: 8
 date: 2025-10-11
-board: 大灰狼占卜师
+board_ref: template33
 host: 汪浩然
 result: 狼人
 third_party: false

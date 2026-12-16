@@ -1,9 +1,9 @@
-# 02281 隐狼vs乌鸦（完成）
+# 02281
 id: "02281"
 order: 44
 season: 8
 date: 2026-02-28
-board: 隐狼vs乌鸦
+board_ref: template22
 host: 宋彦轲
 result: 狼人阵营
 third_party: false

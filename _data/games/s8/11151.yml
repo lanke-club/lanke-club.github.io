@@ -1,9 +1,9 @@
-# 11151 混沌之魔vs预灵猎审（完成）
+# 11151
 id: "11151"
 order: 30
 season: 8
 date: 2025-11-15
-board: "混沌之魔vs预灵猎审（灵为灵鹿，审为审判官；3小狼+混沌之魔）"
+board_ref: template35
 host: 汪浩然
 result: 狼人阵营
 third_party: false

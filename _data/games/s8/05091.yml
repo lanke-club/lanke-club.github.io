@@ -1,9 +1,9 @@
-# 05091 异形*（完成）
+# 05091
 id: "05091"
 order: 57
 season: 8
 date: 2026-05-09
-board: 异形
+board_ref: template41
 host: 赵昕雷
 result: 第三方阵营
 third_party: true

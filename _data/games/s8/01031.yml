@@ -1,9 +1,9 @@
-# 01031 机械狼vs通女猎守（完成）
+# 01031
 id: "01031"
 order: 36
 season: 8
 date: 2026-01-03
-board: "机械狼vs通女猎守（3小狼+机械狼，大小狼不见面；神职为通灵师、女巫、猎人、守卫）"
+board_ref: template16
 host: 胡雨章
 result: 狼人阵营
 third_party: false

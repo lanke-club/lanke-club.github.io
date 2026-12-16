@@ -1,9 +1,9 @@
-# 01102 黑狼王vs摄梦人（完成）
+# 01102
 id: "01102"
 order: 39
 season: 8
 date: 2026-01-10
-board: 黑狼王vs.摄梦人
+board_ref: template8
 host: 胡雨章
 result: 狼人阵营
 third_party: false

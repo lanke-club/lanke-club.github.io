@@ -1,9 +1,9 @@
-# 01171 石像鬼vs守墓人（完成）
+# 01171
 id: "01171"
 order: 40
 season: 8
 date: 2026-01-17
-board: 石像鬼守墓人
+board_ref: template15
 host: 汪浩然
 result: 狼人阵营
 third_party: false

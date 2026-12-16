@@ -1,9 +1,9 @@
-# 12271 无目之夜（完成）
+# 12271
 id: "12271"
 order: 35
 season: 8
 date: 2025-12-27
-board: 无目之夜
+board_ref: template71
 host: 李宗泽
 result: 好人阵营
 third_party: false

@@ -86,7 +86,7 @@ id: "06281"
 order: 1                 # season order; 连胜 etc. are counted in this order
 season: 8
 date: 2025-06-28
-board: 熊女猎白
+board_ref: template18   # 版型 id in _data/rulebook/*.yml → 板子 links to it; or `board: 名字` if not in the rulebook
 host: 李宗泽
 result: 好人阵营          # shown as 胜方
 third_party: false       # true → 胜分/奖励翻倍、不计勋章

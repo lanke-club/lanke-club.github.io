@@ -1,9 +1,9 @@
-# 08081 动物梦境（完成）
+# 08081
 id: "08081"
 order: 76
 season: 8
 date: 2026-08-08
-board: "动物梦境（狼美人+3普狼vs熊、子狐、河豚、白猫+4羊驼(村民)；第一夜狼人无刀；弱狼美人）"
+board_ref: template76
 host: 张宇翀
 result: 狼人阵营（屠神）
 third_party: false

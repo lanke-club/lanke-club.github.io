@@ -1,9 +1,9 @@
-# 11153 普狼vs先女猎白（完成）
+# 11153
 id: "11153"
 order: 32
 season: 8
 date: 2025-11-15
-board: 4狼vs先女猎白（先为先知：每晚查验两名玩家是否同阵营；白为白痴）
+board_ref: template19
 host: 胡雨章
 result: 好人阵营
 third_party: false

@@ -1,9 +1,9 @@
-# 09133 邪恶使徒vs护教军（完成）
+# 09133
 id: "09133"
 order: 17
 season: 8
 date: 2025-09-13
-board: 邪恶使徒vs护教军
+board_ref: template48
 host: 汪浩然
 result: 狼人阵营
 third_party: false

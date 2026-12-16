@@ -1,9 +1,9 @@
-# 09131 魔狼vs预女猎白（完成）
+# 09131
 id: "09131"
 order: 15
 season: 8
 date: 2025-09-13
-board: 魔狼vs预女猎白
+board_ref: template28
 host: 宋彦轲
 result: 狼人阵营
 third_party: false

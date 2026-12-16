@@ -1,9 +1,9 @@
-# 05022 机械狼vs通女猎守（完成）
+# 05022
 id: "05022"
 order: 56
 season: 8
 date: 2026-05-02
-board: 机械狼vs.通女猎守
+board_ref: template16
 host: 胡雨章
 result: 狼人阵营
 third_party: false

@@ -1,9 +1,9 @@
-# 03141 咒狐（完成）
+# 03141
 id: "03141"
 order: 49
 season: 8
 date: 2026-03-14
-board: 咒狐
+board_ref: template38
 host: 汪浩然
 result: 狼人阵营
 third_party: true

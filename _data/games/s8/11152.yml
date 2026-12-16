@@ -1,9 +1,9 @@
-# 11152 梦魇vs预女猎守（完成）
+# 11152
 id: "11152"
 order: 31
 season: 8
 date: 2025-11-15
-board: "梦魇vs预女猎守（3小狼+梦魇）"
+board_ref: template9
 host: 汪浩然
 result: 好人阵营
 third_party: false

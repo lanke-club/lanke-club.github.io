@@ -1,9 +1,9 @@
-# 03073 狼巫vs纯女猎守（完成）
+# 03073
 id: "03073"
 order: 48
 season: 8
 date: 2026-03-07
-board: 狼巫vs纯女猎守
+board_ref: template34
 host: 宋彦轲
 result: 狼人阵营
 third_party: false

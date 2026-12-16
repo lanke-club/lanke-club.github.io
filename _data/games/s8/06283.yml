@@ -1,9 +1,9 @@
-# 06283 黑狼王vs预女猎摄（完成）
+# 06283
 id: "06283"
 order: 3
 season: 8
 date: 2025-06-28
-board: 黑狼王vs预女猎摄
+board_ref: template8
 host: 李宗泽
 result: 狼人阵营
 third_party: false

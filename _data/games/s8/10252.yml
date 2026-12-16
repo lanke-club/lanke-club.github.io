@@ -1,9 +1,9 @@
-# 10252 神龙vs虎（完成）
+# 10252
 id: "10252"
 order: 29
 season: 8
 date: 2025-10-25
-board: 神龙vs.虎
+board_ref: template63
 host: 胡雨章
 result: 好人阵营
 third_party: false

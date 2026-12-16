@@ -1,9 +1,9 @@
-# 09203 预女猎尾（完成）
+# 09203
 id: "09203"
 order: 20
 season: 8
 date: 2025-09-20
-board: 预女猎尾
+board_ref: template3
 host: 柳晓涓
 result: 狼人阵营
 third_party: false

@@ -1,9 +1,9 @@
-# 10181 鬼魂新娘*（完成）
+# 10181
 id: "10181"
 order: 26
 season: 8
 date: 2025-10-18
-board: 鬼魂新娘
+board_ref: template39
 host: 汪浩然
 result: 第三方阵营
 third_party: true

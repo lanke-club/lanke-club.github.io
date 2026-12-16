@@ -1,9 +1,9 @@
-# 09052 恶灵骑士vs预女猎守（完成）
+# 09052
 id: "09052"
 order: 82
 season: 8
 date: 2026-09-05
-board: "恶灵骑士+3普狼 vs 预女猎守+4平民"
+board_ref: template12
 host: 邓默
 result: 狼人阵营
 third_party: false

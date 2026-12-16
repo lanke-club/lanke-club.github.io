@@ -1,9 +1,9 @@
-# 01311 恶魔vs守卫（完成）
+# 01311
 id: "01311"
 order: 41
 season: 8
 date: 2026-01-31
-board: 恶魔vs守卫
+board_ref: template10
 host: 程潇晗
 result: 好人阵营
 third_party: false

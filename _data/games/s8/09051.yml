@@ -1,9 +1,9 @@
-# 09051 动物梦境（完成）
+# 09051
 id: "09051"
 order: 81
 season: 8
 date: 2026-09-05
-board: "动物梦境（3普狼+狼美人 vs 4羊驼（平民）+熊+子狐+河豚+白猫；狼人首夜不能刀人）"
+board_ref: template76
 host: 邓默
 result: 狼人阵营
 third_party: false

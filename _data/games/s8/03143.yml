@@ -1,9 +1,9 @@
-# 03143 怪人（完成）
+# 03143
 id: "03143"
 order: 51
 season: 8
 date: 2026-03-14
-board: 怪人
+board_ref: template58
 host: 宋彦轲
 result: 狼人阵营
 third_party: true

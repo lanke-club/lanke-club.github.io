@@ -1,9 +1,9 @@
-# 08012 狼外婆vs小红帽（完成）
+# 08012
 id: "08012"
 order: 75
 season: 8
 date: 2026-08-01
-board: 狼外婆vs小红帽
+board_ref: template24
 host: 张宇翀
 result: 狼人阵营
 third_party: false

@@ -1,9 +1,9 @@
-# 08082 黑狼王vs预女猎守（完成）
+# 08082
 id: "08082"
 order: 77
 season: 8
 date: 2026-08-08
-board: "黑狼王+3普狼vs预言家、女巫、猎人、守卫+4平民（黑狼王死亡或自爆时可开枪，被毒不能开枪）"
+board_ref: template6
 host: 张宇翀
 result: 狼人阵营（屠神）
 third_party: false

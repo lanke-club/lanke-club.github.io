@@ -4,3 +4,4 @@ _site/
 vendor/bundle/
 _source/
 .DS_Store
+.claude/settings.local.json

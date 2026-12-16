@@ -1,9 +1,9 @@
-# 10182 变脸师*（完成）
+# 10182
 id: "10182"
 order: 27
 season: 8
 date: 2025-10-18
-board: 变脸师
+board_ref: template64
 host: 胡雨章
 result: 第三方阵营
 third_party: true

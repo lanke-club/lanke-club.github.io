@@ -1,9 +1,9 @@
-# 10113 石像鬼守墓人（完成）
+# 10113
 id: "10113"
 order: 25
 season: 8
 date: 2025-10-11
-board: 石像鬼守墓人
+board_ref: template15
 host: 乐俊江
 result: 好人
 third_party: false

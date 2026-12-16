@@ -1,9 +1,9 @@
-# 01101 魔狼vs猎魔人（完成）
+# 01101
 id: "01101"
 order: 38
 season: 8
 date: 2026-01-10
-board: 魔狼vs.预女猎白
+board_ref: template28
 host: 胡雨章
 result: 好人阵营
 third_party: false

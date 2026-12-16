@@ -1,9 +1,9 @@
-# 03212 花蝴蝶潜行者（完成）
+# 03212
 id: "03212"
 order: 52
 season: 8
 date: 2026-03-21
-board: 花蝴蝶潜行者
+board_ref: template30
 host: 汪浩然
 result: 狼人阵营
 third_party: false

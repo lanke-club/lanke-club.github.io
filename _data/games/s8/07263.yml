@@ -1,9 +1,9 @@
-# 07263 魔狼vs预女猎白（完成）
+# 07263
 id: "07263"
 order: 12
 season: 8
 date: 2025-07-26
-board: 魔狼vs预女猎白（猎为猎魔人，白为白痴）
+board_ref: template28
 host: 汪浩然
 result: 狼人阵营
 third_party: false

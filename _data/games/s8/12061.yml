@@ -1,9 +1,9 @@
-# 12061 机械狼vs通女猎守（完成）
+# 12061
 id: "12061"
 order: 33
 season: 8
 date: 2025-12-06
-board: 机械狼vs通女猎守
+board_ref: template16
 host: 李宗泽
 result: 好人阵营
 third_party: false
