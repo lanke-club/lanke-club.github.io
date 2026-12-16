@@ -2,6 +2,10 @@
 name: 第八届金狼杯
 key: s8
 dates: 2025-06-28 至 2026-10-17
+service:            # 服务积分（柯基）：每局自动计算；接龙等没有记录，不计
+  play: 3            # 参与一局比赛
+  host: 5            # 作为上帝执法一局
+  rewards: [{name: 烂柯模范社员, min: 150, prize: 烂柯帽衫一件}, {name: 烂柯优秀社员, min: 100, prize: 烂柯T恤一件}, {name: 烂柯活跃社员, min: 50, prize: 烂柯纪念章一枚}]
 points:
   normal: {win: 5, mvp: 2, svp: 1, achievement: 8}
   third_party: {win: 10, mvp: 4, svp: 2, achievement: 8, medals: false}

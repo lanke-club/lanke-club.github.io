@@ -104,7 +104,10 @@ The build computes points, 成就 and the 天梯榜 from these files using the s
 `_data/seasons/s8.yml` (point values, 天梯称号, and the medal list — an unknown medal name stops
 the build). Player names go through `_data/players.yml` (`aliases` merges spellings); a name
 not listed there is reported as a warning. Pages: `/jinlang/s8/` (天梯榜, `ladder.json` next to
-it), `/jinlang/s8/games/` (list, `?p=名字` filters), `/jinlang/s8/games/<局号>/`.
+it), `/jinlang/s8/games/` (list, `?p=名字` filters), `/jinlang/s8/games/<局号>/`,
+`/jinlang/s8/service/` (服务积分/柯基: +3 per game played, +5 per game hosted, from `service:` in the
+season file; 接龙 is not recorded so not counted) and `/jinlang/s8/rules/` (赛制文件, `pages/jinlang-s8-rules.md`;
+its medal tables are drawn from the season file).
 The season was imported from Notion once with `tools/import_notion_s8.py`.
 
 ### Change the menu

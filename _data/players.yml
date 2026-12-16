@@ -1,5 +1,7 @@
 # 玩家名单。names: 统一姓名；aliases: 别名 → 统一姓名（赛况里写别名时自动归并）。
 names:
+  - 李宗泽
+  - 邓默
   - AH
   - ForeverYoung
   - Jason

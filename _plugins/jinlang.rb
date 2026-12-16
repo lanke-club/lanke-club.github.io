@@ -2,6 +2,7 @@
 #   /jinlang/<season>/            天梯榜 (ladder)
 #   /jinlang/<season>/games/      赛况列表
 #   /jinlang/<season>/games/<id>/ 单局赛况
+#   /jinlang/<season>/service/    服务积分（柯基）: 参赛 + 当上帝, rules in the season file
 #   /jinlang/<season>/ladder.json the computed ladder, for checking
 # Points and 成就 follow _data/seasons/<season>.yml. Nothing here is stored by hand: change a
 # game file and the ladder is recomputed on the next build.
@@ -58,6 +59,7 @@ module Lanke
         third_wins = Hash.new(0)
         totals = {}
         unknown = []
+        svc = Hash.new { |h, k| h[k] = { 'name' => k, 'played' => 0, 'hosted' => 0 } }
 
         games.each do |g|
           third = g['third_party'] == true
@@ -124,6 +126,12 @@ module Lanke
             t['achievements'] += ach.size
           end
           g['url'] = "/jinlang/#{key}/games/#{g['id']}/"
+          if g['host'].to_s.strip != ''
+            g['host'] = aliases[g['host']] || g['host']
+            unknown << "#{g['id']} 上帝 #{g['host']}" unless known.include?(g['host'])
+          end
+          Array(g['players']).each { |pl| svc[pl['name']]['played'] += 1 }
+          svc[g['host']]['hosted'] += 1 if g['host'].to_s.strip != ''
         end
         unless unknown.empty?
           Jekyll.logger.warn '金狼杯:', "#{unknown.size} 个名字不在 _data/players.yml：#{unknown.uniq.first(10).join('，')}"
@@ -139,10 +147,23 @@ module Lanke
           t['level'] = levels.select { |l| t['points'] >= l['min'].to_i }.map { |l| l['name'] }.last
         end
 
+        sc = cfg['service'] || {}
+        rewards = Array(sc['rewards']).sort_by { |r| -r['min'].to_i }
+        service = svc.values.each do |t|
+          t['points'] = t['played'] * sc['play'].to_i + t['hosted'] * sc['host'].to_i
+          t['reward'] = rewards.find { |r| t['points'] >= r['min'].to_i }&.fetch('name')
+        end.sort_by { |t| [-t['points'], t['name']] }
+        service.each_with_index do |t, i|
+          t['rank'] = i.positive? && service[i - 1]['points'] == t['points'] ? service[i - 1]['rank'] : i + 1
+        end
+
         base = "jinlang/#{key}"
         common = { 'season' => cfg, 'season_key' => key, 'page_kind' => 'page' }
         site.pages << GenPage.new(site, base, 'jinlang-ladder',
                                   common.merge('title' => "#{cfg['name']} · 天梯榜", 'ladder' => ladder,
+                                               'game_count' => games.size))
+        site.pages << GenPage.new(site, "#{base}/service", 'jinlang-service',
+                                  common.merge('title' => "#{cfg['name']} · 服务积分", 'service' => service,
                                                'game_count' => games.size))
         site.pages << GenPage.new(site, "#{base}/games", 'jinlang-games',
                                   common.merge('title' => "#{cfg['name']} · 赛况", 'games' => games.reverse))
@@ -154,6 +175,7 @@ module Lanke
         json = JSON.pretty_generate(
           'season' => cfg['name'],
           'ladder' => ladder,
+          'service' => service,
           'games' => games.map do |g|
             { 'id' => g['id'], 'players' => g['players'].map { |p| p.slice('seat', 'name', 'role', 'win', 'award', 'medals', 'points', 'achievements') } }
           end

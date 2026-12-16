@@ -6,7 +6,7 @@ layout: page
 <p class="lk-jl-meta"><a href="../">← 赛况列表</a> · <a href="../../">天梯榜</a></p>
 <p>日期：{{ g.date | date: "%Y-%m-%d" }}<br>
 板子：{{ g.board }}{% if g.third_party %}（含第三方，积分翻倍、不计勋章）{% endif %}<br>
-上帝（主裁）：{{ g.host }}<br>
+上帝（主裁）：{{ g.host }}{% if g.host_note %}（{{ g.host_note }}）{% endif %}<br>
 胜方：<strong>{{ g.result }}</strong></p>
 <div class="lk-jl-scroll">
 <table class="lk-jl-table">
