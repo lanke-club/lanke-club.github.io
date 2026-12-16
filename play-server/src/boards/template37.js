@@ -32,6 +32,7 @@ function link(g, n, ts) {
   g.mem.lovers = ts;
   const w = ts.filter((x) => g.camp[x] === '狼').length;
   g.mem.loveCase = w === 2 ? 'wolf' : w === 0 ? 'good' : 'mixed';
+  F(g, n).campHidden = true;
   if (w === 2) g.camp[n] = '狼';
   if (w === 1) for (const x of [n, ...ts]) { g.camp[x] = '三'; F(g, x).boomAny = true; }
   result(g, 'cupid', n, `你让 ${ts[0]} 号和 ${ts[1]} 号结成情侣`);

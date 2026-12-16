@@ -107,6 +107,7 @@ export function aim(g, actor, t, by, opts = {}) {
   hook(g, 'aim', ctx);
   if (!ctx.blocked) hook(g, 'aimed', ctx);
   g.nd.events.push({ actor, by, skill: ctx.skill, t: ctx.t, orig: t, blocked: ctx.blocked });
+  g.nd.lastActor = actor;
   if (actor) used(g, actor, ctx.skill);
   return ctx.blocked ? 0 : ctx.t;
 }
@@ -115,7 +116,7 @@ export function used(g, actor, skill) { (g.nd.used = g.nd.used || {})[actor] = s
 // record a lethal effect: kind 'knife' | 'poison' | 'shoot' | 'kill' (击杀 and the like)
 export function kill(g, t, kind, by, extra = {}) {
   if (!t) return;
-  g.nd.kills.push({ t, kind, by, order: ++g.nd.k, ...extra });
+  g.nd.kills.push({ t, kind, by, order: ++g.nd.k, actor: g.nd.lastActor, ...extra });
   secret(g, `${t} 号成为「${kind === 'knife' ? '刀杀' : kind === 'poison' ? '毒杀' : '击杀'}」对象（${by}）`);
 }
 

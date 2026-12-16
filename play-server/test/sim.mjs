@@ -21,7 +21,9 @@ function botMove(g, seat, p) {
   const k = f.max ? (f.min ?? 0) + r((f.max - (f.min ?? 0)) + 1) : 0;
   const pool = (f.cands || []).slice(), targets = [];
   for (let i = 0; i < k && pool.length; i++) targets.push(pool.splice(r(pool.length), 1)[0]);
-  return { key: p.key, form: f.id, targets };
+  let opts;
+  if (f.opts) { const lo = f.optMin ?? 1, hi = f.optMax ?? 1, c = lo + r(hi - lo + 1), pool2 = f.opts.map((o) => o.v); opts = []; for (let i = 0; i < c && pool2.length; i++) opts.push(pool2.splice(r(pool2.length), 1)[0]); }
+  return { key: p.key, form: f.id, targets, opts };
 }
 
 function leakCheck(g, v, seat) {

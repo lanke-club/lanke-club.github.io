@@ -30,7 +30,7 @@ export function gunOK(g, n, st) {
   if (st.night) return (F(g, n).gun || '正常') === '正常';
   return true;
 }
-const noFlip = (g) => g.seats.some((x) => R(g, x).hideGun);
+const noFlip = (g) => !!B(g).hideGun || g.seats.some((x) => R(g, x).hideGun);
 export function shoot(name, { flipCard = true, again } = {}) {
   return {
     ok: (g, n, st) => gunOK(g, n, st),

@@ -654,7 +654,8 @@ export function view(g, seat) {
   }
   const me = { seat };
   if (seat && g.roles[seat]) {
-    me.role = { name: g.shown[seat], camp: F(g, seat).campHidden ? null : g.camp[seat], kind: g.kind[seat] };
+    const sa = F(g, seat).showAs;
+    me.role = { name: g.shown[seat], camp: sa ? sa.camp : F(g, seat).campHidden ? null : g.camp[seat], kind: sa ? sa.kind : F(g, seat).campHidden ? null : g.kind[seat] };
     me.alive = !!g.alive[seat];
     me.inbox = (g.inbox[seat] || []).slice(-40);
     me.extraLeft = !g.extraUsed[seat];
