@@ -179,3 +179,31 @@ export function loversDeath(g, n, opts, follow, pair) {
 }
 // count living by camp/kind
 export const count = (g, f) => living(g).filter(f).length;
+
+// 公爵【裁决】: after a sheriff/exile vote, move 1–2 votes from the top-voted player to another living player.
+// The window appears after every such vote whoever holds the card, so its presence leaks nothing.
+export const dukeWindow = (secs = 10) => (g, rec) => (['sheriff', 'exile', 'pk'].includes(rec.kind) ? { type: 'window', wid: 'duke', rec, secs } : null);
+export const dukeDef = {
+  who: (g, st) => living(g).filter((n) => R(g, n).name === '公爵' && !F(g, n).lost && st.rec.leaders.length && (!g.flipped[n] || true)),
+  prompt(g, n, st) {
+    const L = st.rec.leaders, c = living(g).filter((x) => !L.includes(x) && st.rec.cands.includes(x));
+    const fs = [];
+    for (const l of L) for (const k of [1, 2]) if ((st.rec.tally[l] || 0) >= k) fs.push({ id: `${l}:${k}`, label: `把 ${l} 号的 ${k} 票转给`, min: 1, max: 1, cands: c });
+    if (!fs.length) return null;
+    fs.push({ id: 'pass', label: '不裁决' });
+    return { title: '公爵', text: g.flipped[n] ? '你可以再次「转移」投票' : '翻牌并「转移」投票（发动后之后每次投票都可以转移）', forms: fs };
+  },
+  use(g, n, form, [t], st) {
+    if (form === 'pass') { st.closed = true; return; }
+    const [l, k] = form.split(':').map(Number);
+    if (!st.rec.leaders.includes(l) || !t || !st.rec.cands.includes(t) || st.rec.leaders.includes(t) || (st.rec.tally[l] || 0) < k) return '无效操作';
+    g.flipped[n] = g.shown[n];
+    st.rec.tally[l] -= k; st.rec.tally[t] = (st.rec.tally[t] || 0) + k;
+    if (!st.rec.tally[l]) delete st.rec.tally[l];
+    st.rec.override = leadersOfTally(st.rec.tally);
+    st.rec.leaders = st.rec.override;
+    say(g, `${n} 号翻牌是公爵，把 ${l} 号的 ${k} 票转给 ${t} 号。重新计票：` + Object.entries(st.rec.tally).sort((a, b) => b[1] - a[1]).map(([x, v]) => `${x} 号 ${v} 票`).join('，'));
+    st.closed = true;
+  },
+};
+function leadersOfTally(tally) { const top = Math.max(0, ...Object.values(tally)); return top > 0 ? Object.keys(tally).filter((x) => tally[x] === top).map(Number).sort((a, b) => a - b) : []; }
