@@ -1,4 +1,5 @@
 {
+  "type": "module",
   "name": "lanke-play",
   "private": true,
   "description": "烂柯狼人杀房间后台（Cloudflare Worker + Durable Object），前端页面在 ../pages/play.html",
