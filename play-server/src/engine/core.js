@@ -551,6 +551,10 @@ export function act(g, seat, m, now) {
   if (key.startsWith('day:')) {
     const a = dayActs(g, seat).find((x) => x.id === key.slice(4));
     if (!a) return '现在不能这样做';
+    const f = (a.forms || []).find((x) => x.id === form);
+    if (!f) return '这个选项现在不可用';
+    if (targets.length < (f.min ?? 0) || targets.length > (f.max ?? 0) || targets.some((t) => !(f.cands || []).includes(t))) return '不能选择这名玩家';
+    if (f.opts && g.opts.some((o) => !f.opts.some((x) => x.v === o))) return '无效的选项';
     return a.use(g, seat, form, targets) || undefined;
   }
   switch (key) {

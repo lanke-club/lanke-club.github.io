@@ -7,6 +7,17 @@ const others = (g, n) => living(g).filter((x) => x !== n);
 const mech = shoot('魔枪', { flipCard: false });
 
 export const SKILLS = {
+  // 雅典娜【神力】: flip on death; stays on site and may still call trials, but cannot speak or vote; the badge is lost
+  athena: {
+    prompt: () => ({ title: '神力', text: '翻牌后你不再参与人间事务：可以继续召开审判，但不能发言、陈词、投票；若你是警长，警徽流失', forms: [{ id: 'divine', label: '翻牌' }, { id: 'pass', label: '不翻牌' }] }),
+    use(g, n, form) {
+      if (form !== 'divine') return;
+      flip(g, n);
+      F(g, n).divine = true;
+      say(g, `${n} 号翻牌是雅典娜，不再参与人间事务` + (g.sheriff === n ? '，警徽流失' : ''));
+      if (g.sheriff === n) g.sheriff = null;
+    },
+  },
   // 机械狼 learned 猎人 → 【魔枪】
   mechgun: { ...mech, ok: (g, n, st) => F(g, n).learned === '猎人' && F(g, n).learnLive && gunOK(g, n, st) },
   // 邪恶商人's 普狼 holding the 狼枪, 狼子 with 【魔枪】

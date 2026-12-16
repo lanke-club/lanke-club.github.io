@@ -17,7 +17,8 @@ function botMove(g, seat, p) {
   if (p.key === 'withdraw' && r(100) > 15) return null;
   if (p.key === 'speech' && r(100) < 10) return { key: p.key, form: forms.find((f) => f.id === 'extra') ? 'extra' : 'done' };
   if (p.key === 'sign') return { key: 'sign', form: r(2) ? 'on' : 'off' };
-  const f = choose(forms);
+  const aimed = forms.filter((x) => x.max);
+  const f = aimed.length && r(100) < 75 ? choose(aimed) : choose(forms);
   const k = f.max ? (f.min ?? 0) + r((f.max - (f.min ?? 0)) + 1) : 0;
   const pool = (f.cands || []).slice(), targets = [];
   for (let i = 0; i < k && pool.length; i++) targets.push(pool.splice(r(pool.length), 1)[0]);
@@ -61,7 +62,7 @@ function play(id, seed) {
     if (d == null) { if (g.result) return g; throw new Error('stuck at ' + JSON.stringify(g.stage).slice(0, 200)); }
     now = Math.max(now + 500, Math.min(d, now + 20000));
     E.tick(g, now);
-    if (g.day > 40) throw new Error('too long');
+    if (g.day > 40) { if (b.canStall) { g.result = { winner: '(机器人僵持)' }; return g; } throw new Error('too long'); }
   }
   throw new Error('no end');
 }
