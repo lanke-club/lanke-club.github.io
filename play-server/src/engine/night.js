@@ -11,7 +11,7 @@
 // step = {id, actors(g) → seats, prompt(g, n), act(g, n, form, targets) → error, done?(g), enter?(g),
 //         close?(g), max?}   — built with the helpers in steps.js.
 
-import { B, F, hook, say, secret, rand, next, seatList } from './core.js';
+import { B, F, hook, say, secret, rand, next, seatList, causeText } from './core.js';
 import { ROLES } from './roles.js';
 
 export function startNight(g) {
@@ -77,6 +77,12 @@ export function act(g, n, id, form, targets) {
   return s.act(g, n, form, targets) || undefined;
 }
 
+// seats that meet face to face right now (狼人、审判官会议、新娘和新郎…): one list per group step with 2+ people
+export function groups(g) {
+  if (!g.stage || g.stage.type !== 'night' || g.stage.over) return [];
+  return current(g).filter((s) => s.group).map((s) => s.actors(g).filter((n) => g.alive[n] || g.nd.late.includes(n))).filter((a) => a.length >= 2);
+}
+
 export function prompts(g, n) {
   if (g.stage.over) return [];
   const out = [];
@@ -117,7 +123,7 @@ export function used(g, actor, skill) { (g.nd.used = g.nd.used || {})[actor] = s
 export function kill(g, t, kind, by, extra = {}) {
   if (!t) return;
   g.nd.kills.push({ t, kind, by, order: ++g.nd.k, actor: g.nd.lastActor, ...extra });
-  secret(g, `${t} 号成为「${kind === 'knife' ? '刀杀' : kind === 'poison' ? '毒杀' : '击杀'}」对象（${by}）`);
+  secret(g, `${t} 号成为「${kind === 'knife' ? '刀杀' : kind === 'poison' ? '毒杀' : '击杀'}」对象（${causeText(by)}）`);
 }
 
 // ---------------------------------------------------------------- dawn
@@ -150,7 +156,7 @@ export function resolve(g) {
 export function shielded(g, t, k) {
   const nd = g.nd;
   if (k.pierce) return false;
-  if (nd.immune[t] && nd.immune[t] !== k.by) return true; // immune[t] = the one source it does not stop (or true)
+  if (nd.immune[t] && nd.immune[t] !== k.by && !(k.noDream && nd.immune[t] === '摄梦人')) return true; // immune[t] = the one source it does not stop (or true)
   if (k.kind === 'poison' && nd.noPoison[t]) return true;
   for (const r of hook(g, 'shield', t, k)) if (r) return true;
   const f = F(g, t);
@@ -169,7 +175,7 @@ export function dawn(g) {
   deaths = deaths.filter((d, i, a) => a.findIndex((e) => e.seat === d.seat) === i);
   g.pending = deaths;
   g.nights.push({ n: g.night, deaths, events: nd.events });
-  for (const d of deaths) secret(g, `第 ${g.night} 夜 ${d.seat} 号即将死亡（${d.cause}）`);
+  for (const d of deaths) secret(g, `第 ${g.night} 夜 ${d.seat} 号即将死亡（${causeText(d.cause)}）`);
   hook(g, 'afterDawn', deaths);
 }
 

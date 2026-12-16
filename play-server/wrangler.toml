@@ -18,3 +18,13 @@ new_sqlite_classes = ["Room"]
 [vars]
 # Pages allowed to open rooms (the site and local Jekyll).
 ALLOWED_ORIGINS = "https://lanke.fun,http://127.0.0.1:4000,http://localhost:4000,http://127.0.0.1:4011"
+
+# Finished games wait here until the GitHub Action (.github/workflows/online-games.yml) writes them
+# into _data/games/online/. GET /api/games needs the ARCHIVE_KEY secret (wrangler secret put ARCHIVE_KEY).
+[[durable_objects.bindings]]
+name = "ARCHIVE"
+class_name = "Archive"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Archive"]

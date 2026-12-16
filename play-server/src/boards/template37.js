@@ -59,6 +59,7 @@ function win(g) {
 export default {
   name: '盗贼丘比特、预女猎禁',
   deck: CARDS,
+  hidden: 2, // 盗贼 sees two of the 14 cards; 12 are dealt
   deal(g) {
     let all = Object.entries(CARDS).flatMap(([k, c]) => Array(c).fill(k));
     for (;;) { all = shuffle(g, all); if (ok2(all.slice(0, 2))) break; }

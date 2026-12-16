@@ -28,6 +28,7 @@ module Lanke
                    text =~ /告知你其他存活的狼人号码/ ? 'knows' : 'none'
                  end
           role_json[n] = { 'camp' => camp == '狼' ? '狼' : (camp ? '好' : nil), 'icon' => v['icon'], 'meet' => meet,
+                           'third' => camp.to_s.include?('第三') || nil,
                            'rules' => text.sub(/\A\*\*[^*]+\*\*[^\n]*\n?/, '').strip }
         end
         @meet = role_json.transform_values { |v| v['meet'] }.compact
@@ -35,11 +36,20 @@ module Lanke
         Dir[File.join(site.source, '_data', 'rulebook', '*.yml')].sort.each do |f|
           book = site.data.dig('rulebook', File.basename(f, '.yml')) || {}
           Array(book['setups']).each do |s|
-            next unless s['lineup']
-            list = parse(s['lineup'], by_anchor)
+            lineup, order = s['lineup'], s['order']
+            # older setups keep 角色配置 / 行动顺序 inside a text or html block instead
+            unless lineup
+              text = Array(s['blocks']).map { |b| b.is_a?(Hash) ? "#{b['text']}\n#{b['html']}" : '' }.join("\n")
+              text = text.gsub(/<br\s*\/?>|<\/p>/, "\n").gsub(/<[^>]+>/, '').tr('⻤⺠', '鬼民')
+              lineup = text[/角色配置\**[：:]\s*([^\n]+)/, 1]
+              order ||= text[/行动顺序\**[：:]\s*([^\n]+)/, 1]
+            end
+            next unless lineup
+            list = parse(lineup.strip, by_anchor, role_json)
             next if list.empty?
-            boards << { 'id' => s['id'], 'name' => s['name'].to_s.gsub(/<[^>]+>.*/m, '').strip,
-                        'book' => book['title'], 'page' => book['page'], 'roles' => list, 'order' => s['order'] }
+            name = s['name'] || s['heading'].to_s.split(/<br\s*\/?>/)[1]
+            boards << { 'id' => s['id'], 'name' => name.to_s.sub(/\A(\s*<[^>]+>)+/, '').gsub(/<[^>]+>.*/m, '').strip,
+                        'book' => book['title'], 'page' => book['page'], 'roles' => list, 'order' => order&.strip }
           end
         end
         site.pages << json_page(site, 'boards.json', boards)
@@ -49,16 +59,23 @@ module Lanke
 
       private
 
-      def parse(lineup, by_anchor)
-        wolf_part, good_part = lineup.split(/；/, 2)
-        good_part, wolf_part = wolf_part, '' if good_part.nil?
+      # "1 [白狼王](#white-wolf-king)，3 [普狼](#werewolf)；4 [村民](#villager)，…": before the last "；"
+      # is the wolf side. A role's own card decides its camp when it says (第三方 roles, 混血儿…).
+      def parse(lineup, by_anchor, role_json = {})
+        # three parts (盗贼丘比特; 狼; 好 or 狼; 咒狐; 好): the extra part without 普狼 is the third party
+        parts = lineup.tr("\u00a0", ' ').split(/[；;]/)
+        sides = if parts.size == 1 then ['好']
+                elsif parts.size == 2 then %w[狼 好]
+                else parts.map { |pt| pt =~ /狼/ ? '狼' : pt =~ /村民|平民|预言家|羊驼|女巫|猎人|守卫/ ? '好' : '三' }
+                end
         out = []
-        [[wolf_part, '狼'], [good_part.to_s, '好']].each do |part, camp|
-          part.split(/[，,；;]/).map(&:strip).reject(&:empty?).each do |it|
+        parts.zip(sides).each do |part, side|
+          part.split(/[，,]/).map(&:strip).reject(&:empty?).each do |it|
             m = it.match(/\A(\d+)\s*(?:\[([^\]]+)\]\(#([^)]+)\)|(.+))\z/)
             next unless m
             shown = (m[2] || m[4]).strip.sub(/（.*）\z/, '')
             full = (m[3] && by_anchor[m[3]]) || SHORT[shown] || shown
+            camp = role_json.dig(full, 'third') ? '三' : side
             item = { 'name' => shown, 'role' => full, 'count' => m[1].to_i, 'camp' => camp }
             item['meet'] = @meet[full] if camp == '狼' && @meet[full]
             out << item

@@ -58,7 +58,7 @@ module Lanke
         setups = {}
         (site.data['rulebook'] || {}).each_value do |book|
           Array(book['setups']).each do |st|
-            setups[st['id']] = { 'name' => st['name'].to_s.sub(/<.*/m, '').strip, 'url' => "#{book['page']}##{st['id']}" }
+            setups[st['id']] = { 'name' => st['name'].to_s.sub(/\A(\s*<[^>]+>)+/, '').sub(/<.*/m, '').strip, 'url' => "#{book['page']}##{st['id']}" }
           end
         end
 

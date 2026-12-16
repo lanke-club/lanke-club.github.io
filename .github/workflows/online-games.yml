@@ -1,0 +1,37 @@
+# Every half hour: fetch games the website 上帝 finished (play.lanke.fun archive) into
+# _data/games/online/, commit them, and rebuild the site so /play/games/ shows them.
+# Needs the repo secret ARCHIVE_KEY (same value as the worker's secret of that name).
+name: Online games
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: online-games
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: ruby scripts/fetch-online-games.rb
+        env:
+          ARCHIVE_KEY: ${{ secrets.ARCHIVE_KEY }}
+      - name: Commit and rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add _data/games/online
+          if git diff --cached --quiet; then echo "no new games"; exit 0; fi
+          git -c user.name="lanke-bot" -c user.email="actions@users.noreply.github.com" commit -m "online games: $(git diff --cached --name-only | wc -l) new"
+          git push
+          gh workflow run pages.yml --ref main

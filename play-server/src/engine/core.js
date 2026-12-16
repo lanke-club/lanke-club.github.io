@@ -37,8 +37,11 @@ export function tell(g, n, text) {
   (g.inbox[n] = g.inbox[n] || []).push({ night: g.night, day: g.day, phase: g.phase, text });
   secret(g, `→ ${n} 号：${text}`);
 }
-export const say = (g, text) => { g.log.push({ day: g.day, night: g.night, phase: g.phase, text }); };
-export const secret = (g, text) => { g.secret.push({ day: g.day, night: g.night, phase: g.phase, text }); };
+// death causes and kill kinds in words, for the log
+const CAUSE = { knife: '刀杀', wolf: '狼人', poison: '毒杀', kill: '技能击杀', boom: '自爆', exile: '放逐', shoot: '枪杀' };
+export const causeText = (c) => CAUSE[c] || c || '';
+export const say = (g, text) => { g.log.push({ k: (g.k2 = (g.k2 || 0) + 1), day: g.day, night: g.night, phase: g.phase, text }); };
+export const secret = (g, text) => { g.secret.push({ k: (g.k2 = (g.k2 || 0) + 1), day: g.day, night: g.night, phase: g.phase, text }); };
 export function rand(g, k) { g.rng = (g.rng * 48271) % 2147483647; return g.rng % k; }
 export function shuffle(g, a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rand(g, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 export const pick = (g, a) => a[rand(g, a.length)];
@@ -232,7 +235,7 @@ export function die(g, n, opts = {}) {
   const label = opts.night ? `第 ${g.night} 夜` : `第 ${g.day} 天`;
   g.alive[n] = false;
   g.deaths.push({ seat: n, cause: opts.cause || '', label, phase: g.phase });
-  secret(g, `${n} 号（${g.shown[n]}）死亡：${opts.cause || ''}`);
+  secret(g, `${n} 号（${g.shown[n]}）死亡：${causeText(opts.cause)}`);
   if (!opts.quiet) say(g, `${n} 号死亡${opts.why ? '（' + opts.why + '）' : ''}`);
   const follow = [];
   if (opts.lastWords) follow.push({ type: 'lastwords', seat: n });
@@ -275,7 +278,7 @@ export function checkWin(g) {
 export function endGame(g, winner, why = '') {
   if (g.result) return;
   g.result = { winner, why, day: g.day, night: g.night };
-  say(g, `游戏结束：${winner}${winner === '和局' ? '' : '胜利'}${why ? '（' + why + '）' : ''}`);
+  say(g, `游戏结束：${winner}${winner === '和局' || winner === '中止' ? '' : '胜利'}${why ? '（' + why + '）' : ''}`);
   g.queue = [];
 }
 
@@ -659,12 +662,13 @@ export function view(g, seat) {
   const me = { seat };
   if (seat && g.roles[seat]) {
     const sa = F(g, seat).showAs;
-    me.role = { name: g.shown[seat], camp: sa ? sa.camp : F(g, seat).campHidden ? null : g.camp[seat], kind: sa ? sa.kind : F(g, seat).campHidden ? null : g.kind[seat] };
+    me.role = { key: g.roles[seat], name: g.shown[seat], camp: sa ? sa.camp : F(g, seat).campHidden ? null : g.camp[seat], kind: sa ? sa.kind : F(g, seat).campHidden ? null : g.kind[seat] };
     me.alive = !!g.alive[seat];
     me.inbox = (g.inbox[seat] || []).slice(-40);
     me.extraLeft = !g.extraUsed[seat];
     me.team = Object.entries(F(g, seat).knows || {}).map(([n, label]) => ({ seat: +n, label }));
     me.prompts = prompts(g, seat);
+    if (st.type === 'night' && !g.result) { const grp = Night.groups(g).find((a) => a.includes(seat)); if (grp) me.call = grp.filter((x) => x !== seat); }
   }
   return { pub, me };
 }
