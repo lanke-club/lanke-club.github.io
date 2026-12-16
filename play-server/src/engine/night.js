@@ -59,7 +59,7 @@ export function timeUp(g) {
   st.rs = g.now;
   st.jit = rand(g, g.cfg.jitter + 1);
   if (g.result) return next(g);
-  if (st.round < rounds(g).length) return enterRound(g);
+  if (!g.nd.skip && st.round < rounds(g).length) return enterRound(g);
   endNight(g);
 }
 
@@ -153,9 +153,13 @@ export function shielded(g, t, k) {
   if (k.kind === 'poison' && nd.noPoison[t]) return true;
   for (const r of hook(g, 'shield', t, k)) if (r) return true;
   const f = F(g, t);
+  if (f.extraLife > 0 && nd.preview) { (nd.previewLost = nd.previewLost || []).push(t); return true; }
   if (f.extraLife > 0) { f.extraLife -= 1; secret(g, `${t} 号失去一条额外的生命`); f.lifeLost = true; return true; }
   return false;
 }
+
+// who would die if the night ended now (does not use up extra lives)
+export function preview(g) { g.nd.preview = true; g.nd.previewLost = []; const d = resolve(g); g.nd.preview = false; return d; }
 
 export function dawn(g) {
   const nd = g.nd;

@@ -4,6 +4,13 @@ import { F, R, M, living, livingOf, tell, secret, hook, seatList } from './core.
 import { mark, did, aim, kill, blocked } from './night.js';
 
 export const T = (cands, max = 1, min = 1) => ({ min, max, cands });
+// seats acting as a role tonight: the living ones, plus dead ones called back (祭司), minus those whose
+// turn is taken by someone else (猫); F(n).as lets a seat act as another card (狼子)
+export function actorsOf(g, key) {
+  const sub = g.nd.sub?.[key];
+  if (sub) return [sub];
+  return g.seats.filter((n) => (g.roles[n] === key && !F(g, n).as || F(g, n).as === key) && (g.alive[n] || F(g, n).actTonight === g.night));
+}
 export const others = (g, n) => living(g).filter((x) => x !== n);
 
 // show a result to the actor (in the step and in their messages)
@@ -32,7 +39,7 @@ export function check(forms, form, targets, opts = []) {
 export function solo(o) {
   return {
     id: o.id, title: o.title, max: o.max, again: o.again,
-    actors: o.who || ((g) => livingOf(g, o.role)),
+    actors: o.who || ((g) => actorsOf(g, o.role)),
     enter: o.enter, close: o.close, done: o.done,
     prompt(g, n) {
       const done = did(g, o.id, n);
@@ -51,7 +58,7 @@ export function solo(o) {
 export function info(o) {
   return {
     id: o.id, title: o.title, max: o.max,
-    actors: o.who || ((g) => livingOf(g, o.role)),
+    actors: o.who || ((g) => actorsOf(g, o.role)),
     enter(g) { for (const n of this.actors(g)) { const t = o.text(g, n); if (t) result(g, o.id, n, t); mark(g, o.id, n, true); } o.enter?.(g); },
     prompt(g, n) { return { text: g.nd.res?.[o.id]?.[n] || '', forms: [] }; },
     act: () => '这一步不需要操作',
@@ -135,7 +142,7 @@ export function wolves(o = {}) {
 
 // ---------------------------------------------------------------- classic roles
 export function seerSays(g, t) {
-  let v = g.camp[t] === '狼' ? '狼人' : '好人';
+  let v = g.camp[t] === '狼' || g.kind[t] === '狼' ? '狼人' : '好人';
   for (const x of hook(g, 'seerSays', t, v)) if (x) v = x;
   return v;
 }

@@ -55,7 +55,7 @@ export function shoot(name, { flipCard = true, again } = {}) {
 }
 
 // ---------------------------------------------------------------- roles
-const gunDawn = (g, n, deaths) => {
+export const gunDawn = (g, n, deaths) => {
   if (!g.alive[n]) return;
   const d = deaths.find((x) => x.seat === n);
   let s = '正常';

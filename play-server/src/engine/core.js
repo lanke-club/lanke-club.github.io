@@ -474,7 +474,7 @@ function skillEnter(g, st) {
 }
 export function skillCan(g, n, st) {
   const id = skillOf(g, n), sk = SKILLS[id];
-  if (!sk || st.noSkill.includes(n) || F(g, n).noSkill || F(g, n).lost === true) return null;
+  if (!sk || st.noSkill.includes(n) || F(g, n).noSkill || F(g, n).lost) return null;
   if (sk.ok && sk.ok(g, n, st) === false) return { id, sk, dead: true };
   return { id, sk };
 }
