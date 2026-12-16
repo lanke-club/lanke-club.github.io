@@ -2,6 +2,6 @@
   "name": "lanke-play",
   "private": true,
   "description": "烂柯狼人杀房间后台（Cloudflare Worker + Durable Object），前端页面在 ../pages/play.html",
-  "scripts": { "dev": "wrangler dev --port 8787", "deploy": "wrangler deploy", "test": "node test/smoke.mjs" },
+  "scripts": { "dev": "wrangler dev --port 8787", "deploy": "wrangler deploy", "test": "node test/smoke.mjs && node test/night.mjs", "dev:test": "wrangler dev --port 8787 --var NIGHT_FAST:1" },
   "devDependencies": { "wrangler": "^4" }
 }

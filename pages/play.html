@@ -34,6 +34,7 @@ permalink: /play/
 <p class="lk-jl-meta">房间 <strong id="lk-p-rcode"></strong> · <span id="lk-p-conn">连接中…</span> ·
 <a href="#" id="lk-p-copy">复制邀请链接</a> · <a href="/play/">离开</a></p>
 <p><span id="lk-p-gameline"></span><br><span id="lk-p-lineup" class="lk-p-lineup"></span></p>
+<p id="lk-p-news" class="lk-p-news" hidden></p>
 
 <div id="lk-p-card" class="lk-p-card" hidden>
 <button id="lk-p-peek" class="lk-p-btn">查看我的身份</button>
@@ -48,6 +49,8 @@ permalink: /play/
 
 <div id="lk-p-seats" class="lk-p-seats"></div>
 
+<div id="lk-p-dark" class="lk-p-card lk-p-darkcard" hidden></div>
+<div id="lk-p-act" class="lk-p-card" hidden></div>
 <div id="lk-p-vote" class="lk-p-card" hidden></div>
 
 <div id="lk-p-owner" class="lk-p-card" hidden>
@@ -56,8 +59,12 @@ permalink: /play/
 <p><button id="lk-p-deal" class="lk-p-btn">发身份</button> <span class="lk-p-note">所有座位坐满后才能发。点座位上的「请离」可以清空座位，「设为房主」把房主交给别人。</span></p>
 </div>
 <div id="lk-p-owner-game">
+<div id="lk-p-autoctl">
+<p><button id="lk-p-night" class="lk-p-btn">天黑，开始夜晚</button> <button id="lk-p-announce" class="lk-p-btn">公布昨夜死讯</button>
+<button id="lk-p-endround" class="lk-p-btn lk-p-light">结束本轮夜间行动</button> <span id="lk-p-autonote" class="lk-p-note"></span></p>
+</div>
 <p id="lk-p-meetrow"><button id="lk-p-meet" class="lk-p-btn">狼人见面</button> <span class="lk-p-note">首夜轮到狼人睁眼时点；在这之前狼人看不到队友（恶魔等先单独行动的特殊狼人也一样）。</span></p>
-<p>阶段：<button class="lk-p-btn lk-p-light" id="lk-p-prev">‹</button> <strong id="lk-p-phase"></strong> <button class="lk-p-btn lk-p-light" id="lk-p-next">›</button></p>
+<p id="lk-p-phaserow">阶段：<button class="lk-p-btn lk-p-light" id="lk-p-prev">‹</button> <strong id="lk-p-phase"></strong> <button class="lk-p-btn lk-p-light" id="lk-p-next">›</button></p>
 <div class="lk-p-votectl">
 <p>投票：<select id="lk-p-vkind" class="lk-p-input"><option value="exile">放逐投票</option><option value="sheriff">警长竞选</option><option value="pk">平票 PK</option></select>
 <input id="lk-p-vsecs" class="lk-p-input" type="number" min="5" max="120" value="15" style="width:4.5em"> 秒
@@ -202,6 +209,9 @@ permalink: /play/
       send({ t: 'vote', kind: $('vkind').value, candidates: c, seconds: +$('vsecs').value || 15 });
     };
     $('meet').onclick = function () { send({ t: 'meet' }); };
+    $('night').onclick = function () { send({ t: 'night' }); };
+    $('announce').onclick = function () { send({ t: 'announce' }); };
+    $('endround').onclick = function () { if (confirmTwice(this)) send({ t: 'endround' }); };
     $('vclose').onclick = function () { send({ t: 'closevote' }); };
     setInterval(tick, 250);
     connect();
@@ -306,6 +316,66 @@ permalink: /play/
     }
   }
 
+  // ---- night actions, 开枪, 自爆 ----
+  function seatButtons(R, opts) {
+    return R.seats.filter(function (x) { return !x.dead && (opts.self || x.seat !== state.you.seat) && opts.except.indexOf(x.seat) < 0; }).map(function (x) {
+      return '<button class="lk-p-btn' + (opts.mark === x.seat ? '' : ' lk-p-light') + '" data-k="' + opts.kind + '" data-t="' + x.seat + '">' + x.seat + ' 号</button>';
+    }).join(' ');
+  }
+  function renderNight() {
+    var R = state.room, Y = state.you, box = $('act'), dark = $('dark'), h = '';
+    dark.hidden = !R.night;
+    if (R.night) dark.innerHTML = '<strong>' + esc(R.phase) + '</strong> · 天黑请闭眼' + (Y.task ? '' : '。现在没有你的行动，请等待天亮。');
+    var T = Y.task;
+    if (T && T.kind === 'wolf') {
+      var picks = Object.keys(T.picks).map(function (n) { var p = T.picks[n]; return n + ' 号' + (+n === Y.seat ? '（你）' : '') + '：' + (p === null ? '未选' : p === 0 ? '空刀' : '刀 ' + p + ' 号'); });
+      h += '<h3>狼人请睁眼</h3><p>和队友在视频里用手势商量，所有存活狼人选同一个目标才算定刀。</p><p>' + picks.join('；') + '</p>' +
+        (T.agreed !== null ? '<p><strong>已定刀：' + (T.agreed ? T.agreed + ' 号' : '空刀') + '</strong>（还可以改）</p>' : '') +
+        '<p class="lk-p-ballots">' + seatButtons(R, { kind: 'wolf', self: true, except: [], mark: T.picks[Y.seat] }) + ' <button class="lk-p-btn' + (T.picks[Y.seat] === 0 ? '' : ' lk-p-light') + '" data-k="wolf" data-t="0">空刀</button></p>';
+    } else if (T && T.kind === 'seer') {
+      h += '<h3>预言家请睁眼</h3>' + (T.done ? '<p><strong>' + T.done.target + ' 号是' + T.done.result + '</strong></p>' :
+        '<p>今晚你要查验谁？</p><p class="lk-p-ballots">' + seatButtons(R, { kind: 'seer', except: [] }) + '</p>');
+    } else if (T && T.kind === 'guard') {
+      h += '<h3>守卫请睁眼</h3>' + (T.done ? '<p>今晚你' + (T.done.target ? '守护了 <strong>' + T.done.target + ' 号</strong>' : '<strong>空守</strong>') + '。</p>' :
+        '<p>今晚你要守护谁？' + (T.last ? '（昨晚守了 ' + T.last + ' 号，今晚不能再守）' : '') + '</p><p class="lk-p-ballots">' +
+        seatButtons(R, { kind: 'guard', self: true, except: T.last ? [T.last] : [] }) + ' <button class="lk-p-btn lk-p-light" data-k="guard" data-t="0">空守</button></p>');
+    } else if (T && T.kind === 'witch') {
+      h += '<h3>女巫请睁眼</h3>';
+      if (T.done) h += '<p>' + (T.done.save ? '你用解药救了 ' + T.done.save + ' 号。' : T.done.poison ? '你毒了 ' + T.done.poison + ' 号。' : '今晚你没有用药。') + '</p>';
+      else {
+        h += '<p>' + (T.knife === undefined ? '解药已用，不再告知刀口。' : T.knife ? '今晚 <strong>' + T.knife + ' 号</strong> 被刀了。' : '今晚没有人被刀。') + '</p><p>';
+        if (T.canSave) h += '<button class="lk-p-btn" data-k="save">用解药救 ' + T.knife + ' 号</button> ';
+        h += '<button class="lk-p-btn lk-p-light" data-k="pass">今晚不用药</button></p>';
+        if (T.canPoison) h += '<p>用毒药：</p><p class="lk-p-ballots">' + seatButtons(R, { kind: 'poison', self: true, except: [] }) + '</p>';
+        h += '<p class="lk-p-note">同一晚只能用一瓶药；选毒药要再点一次确认。</p>';
+      }
+    }
+    if (Y.canShoot) h += '<h3>你可以开枪</h3><p>选一名存活玩家带走，或者不开枪（不开枪不会公布）。</p><p class="lk-p-ballots">' +
+      seatButtons(R, { kind: 'shoot', except: [] }) + ' <button class="lk-p-btn lk-p-light" data-k="shoot" data-t="0">不开枪</button></p>';
+    if (Y.hunterStatus && !Y.canShoot && !R.night) h += '<p class="lk-p-note">猎人开枪状态：<strong>' + Y.hunterStatus + '</strong></p>';
+    if (Y.canBoom) h += '<p><button class="lk-p-btn lk-p-light" data-k="boom">自爆</button>' +
+      (Y.canBoom === '白狼王' ? ' 带走：<select id="lk-p-boomt" class="lk-p-input"><option value="0">不带人</option>' + R.seats.filter(function (x) { return !x.dead && x.seat !== Y.seat; }).map(function (x) { return '<option>' + x.seat + '</option>'; }).join('') + '</select>' : '') +
+      ' <span class="lk-p-note">白天任何时候都可以，点两次确认。</span></p>';
+    box.hidden = !h;
+    box.innerHTML = h;
+    Array.from(box.querySelectorAll('button[data-k]')).forEach(function (b) {
+      b.onclick = function () {
+        var k = b.dataset.k, t = +b.dataset.t || 0;
+        if (k === 'wolf' || k === 'seer' || k === 'guard') send({ t: 'act', kind: k, target: t });
+        else if (k === 'save') send({ t: 'act', kind: 'witch', save: true });
+        else if (k === 'pass') send({ t: 'act', kind: 'witch' });
+        else if (k === 'poison') { if (confirmTwice(b)) send({ t: 'act', kind: 'witch', poison: t }); }
+        else if (k === 'shoot') { if (confirmTwice(b)) send({ t: 'shoot', target: t }); }
+        else if (k === 'boom') { if (confirmTwice(b)) send({ t: 'boom', target: $('boomt') ? +$('boomt').value : 0 }); }
+      };
+    });
+    // the seer's past checks sit with the role card
+    if (Y.checks && Y.checks.length && $('secret')) {
+      $('secret').insertAdjacentHTML('beforeend', '<p><strong>查验记录：</strong>' + Y.checks.map(function (c) { return '第' + c.n + '夜 ' + c.target + ' 号是' + c.result; }).join('；') + '</p>');
+    }
+    if (Y.potions && $('secret')) $('secret').insertAdjacentHTML('beforeend', '<p><strong>药水：</strong>解药' + (Y.potions.save ? '还在' : '已用') + '，毒药' + (Y.potions.poison ? '还在' : '已用') + '</p>');
+  }
+
   function render() {
     skew = state.now ? state.now - Date.now() : 0;
     var R = state.room, Y = state.you, owner = Y.isOwner, playing = R.status === 'dealt';
@@ -369,10 +439,25 @@ permalink: /play/
     $('owner-game').hidden = !playing;
     $('owner-over').hidden = R.status !== 'over';
     $('phase').textContent = R.phase;
-    $('meetrow').hidden = !R.wolvesMeet || R.wolvesMet;
+    $('meetrow').hidden = !R.wolvesMeet || R.wolvesMet || R.auto;
+    $('phaserow').hidden = R.auto;
+    $('autoctl').hidden = !R.auto;
+    if (R.auto) {
+      $('night').hidden = !!R.night || R.held;
+      $('night').textContent = '天黑，开始第 ' + ((/第(\d+)天/.exec(R.phase) || [0, 0])[1] * 1 + 1) + ' 夜';
+      $('announce').hidden = !R.held;
+      $('endround').hidden = !R.night;
+      $('autonote').textContent = R.night ? '夜间第 ' + R.night.round + ' 轮进行中，所有人行动完会自动进入下一步。' : R.held ? '第一天先竞选警长，再公布死讯。' : '';
+    }
+    if (R.winHint && owner && playing) { $('result').value = R.winHint; }
     if (owner && playing && !$('vcands').childElementCount) renderCands();
     if (owner && playing && $('vcands').childElementCount !== R.seats.filter(function (x) { return !x.dead; }).length) renderCands();
     renderVote();
+    renderNight();
+    var news = R.log.length && R.status !== 'lobby' ? R.log[R.log.length - 1].text : '';
+    $('news').hidden = !news;
+    $('news').textContent = news;
+    document.querySelector('.lk-p-votectl').hidden = !!R.night;
 
     $('log').innerHTML = R.log.slice().reverse().map(function (l) {
       return '<li>' + new Date(l.at).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) + ' ' + esc(l.text) + '</li>';

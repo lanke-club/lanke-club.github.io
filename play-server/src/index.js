@@ -8,10 +8,12 @@
 //                                 private to that player (own role, wolf teammates; all roles for a
 //                                 房主 who is not seated, i.e. a human 上帝).
 // Client → server messages: sit, stand, owner (移交房主), deal, meet (狼人见面), vote, ballot, closevote, dead, sheriff,
-// phase, reveal, again, kick, unbind.
+// phase, reveal, again, kick, unbind; with automatic nights also night, act, endround, announce, shoot, boom.
 //
 // Tokens are random strings each browser makes once and keeps in localStorage; they are the
 // only identity. Roles are kept in the Room object and sent to their own seat only, until 公布身份.
+
+import * as Night from './night.js';
 
 export default {
   async fetch(req, env) {
@@ -80,6 +82,7 @@ export class Room {
     this.ctx = ctx;
     this.env = env;
     this.s = null; // room state, loaded lazily
+    if (env.NIGHT_FAST === '1') Object.assign(Night.ROUND, { 1: { min: 1, max: 4 }, 2: { min: 1, max: 4 } }); // tests only
   }
 
   async load() {
@@ -92,19 +95,27 @@ export class Room {
     await this.ctx.storage.put('room', this.s);
     // One alarm does two jobs: close an open vote at its deadline, and delete the room two
     // days after the last change.
+    await this.ctx.storage.setAlarm(this.nextDeadline() || Date.now() + 2 * 86400e3);
+  }
+
+  // The next moment something must happen by itself: a vote closing or a night round ending.
+  nextDeadline() {
     const v = this.s.vote;
-    await this.ctx.storage.setAlarm(v && v.open ? v.deadline : Date.now() + 2 * 86400e3);
+    const ds = [v && v.open ? v.deadline : null, Night.nightDeadline(this.s)].filter(Boolean);
+    return ds.length ? Math.min(...ds) : null;
   }
 
   async alarm() {
     if (!(await this.load())) return;
-    const v = this.s.vote;
-    if (v && v.open) {
-      if (Date.now() >= v.deadline - 100) {
-        this.closeVote();
+    const due = this.nextDeadline();
+    if (due) {
+      if (Date.now() >= due - 100) {
+        const v = this.s.vote;
+        if (v && v.open && Date.now() >= v.deadline - 100) this.closeVote();
+        while (Night.advance(this.s, false, (t) => this.log(t))) {} // a round can end, and the next one too
         await this.save();
         this.broadcast();
-      } else await this.ctx.storage.setAlarm(v.deadline);
+      } else await this.ctx.storage.setAlarm(due);
       return;
     }
     if (Date.now() - (this.s.updated || 0) >= 2 * 86400e3 - 60e3) {
@@ -160,6 +171,7 @@ export class Room {
       } else {
         s.dead[n] = v.label + '放逐';
         outcome = `${n} 号 ${seat.name} 被放逐`;
+        Night.exiled(s, n, v.label + '放逐');
       }
     } else if (!leaders.length) {
       outcome = v.kind === 'sheriff' ? '无人投票，警徽流失' : '无人投票，无人出局';
@@ -308,6 +320,41 @@ export class Room {
         this.log(`房主移交给 ${seat.seat} 号 ${seat.name}`);
         return;
       }
+      case 'night': {
+        const e = needOwner(); if (e) return e;
+        if (s.status !== 'dealt') return '游戏还没开始';
+        const err = Night.startNight(s);
+        if (err) return err;
+        this.log(`天黑请闭眼（${s.phase}）`);
+        return;
+      }
+      case 'endround': { // 房主 cuts a night round short (someone dropped out, etc.)
+        const e = needOwner(); if (e) return e;
+        if (!s.night) return '现在不是夜间';
+        Night.advance(s, true, (t) => this.log(t));
+        return;
+      }
+      case 'announce': { // 第一天：警长竞选结束后公布昨夜死讯
+        const e = needOwner(); if (e) return e;
+        if (!s.held) return '没有待公布的死讯';
+        Night.announce(s, s.held, '第1夜', (t) => this.log(t));
+        return;
+      }
+      case 'act': {
+        if (!mine) return '你没有入座';
+        const err = Night.act(s, mine.seat, m);
+        if (err) return err;
+        Night.advance(s, false, (t) => this.log(t));
+        return;
+      }
+      case 'shoot': {
+        if (!mine) return '你没有入座';
+        return Night.shoot(s, mine.seat, m.target, (t) => this.log(t));
+      }
+      case 'boom': {
+        if (!mine) return '你没有入座';
+        return Night.boom(s, mine.seat, m.target, (t) => this.log(t));
+      }
       case 'meet': { // 狼人首夜睁眼见面. Until then no wolf knows its teammates, so a special wolf
         // that acts alone before the meeting (恶魔查验 etc.) does so without knowing them.
         const e = needOwner(); if (e) return e;
@@ -354,6 +401,8 @@ export class Room {
         s.vote = null;
         s.votes = [];
         s.wolvesMet = false; // nobody learns wolf teammates until the wolves first open their eyes
+        Night.resetGame(s);
+        if (s.auto) s.phase = '天黑前';
         this.log(`第 ${s.game} 局发身份（${s.board.name}）`);
         return;
       }
@@ -390,6 +439,7 @@ export class Room {
         const e = needOwner(); if (e) return e;
         if (s.status !== 'dealt') return '还没开始';
         if (s.vote && s.vote.open) this.closeVote();
+        s.night = null;
         s.status = 'over';
         s.result = clean(m.result, 40);
         this.log(`第 ${s.game} 局结束${s.result ? `：${s.result}` : ''}，公布身份`);
@@ -407,6 +457,7 @@ export class Room {
         s.result = '';
         s.vote = null;
         s.votes = [];
+        Night.resetGame(s);
         if (m.board && Array.isArray(m.board.roles)) {
           const list = m.board.roles
             .map((r) => ({ name: clean(r.name, 20), role: clean(r.role || r.name, 20), count: Math.max(0, Math.min(12, r.count | 0)), camp: ['狼', '好', '三'].includes(r.camp) ? r.camp : '好', meet: ['none', 'knows'].includes(r.meet) ? r.meet : (r.alone ? 'none' : 'meet') }))
@@ -449,10 +500,11 @@ export class Room {
         taken: !!x.token,
         owner: !!x.token && x.token === s.owner,
         dead: s.dead[x.seat] || null,
-        role: open || god ? roleOf(x.seat) : null,
+        role: open || god ? roleOf(x.seat) : s.revealed && s.revealed[x.seat] ? { name: s.revealed[x.seat], camp: roleOf(x.seat)?.camp } : null,
       })),
       log: s.log.slice(-30),
       vote: s.vote ? publicVote(s.vote) : null,
+      ...Night.publicNight(s),
       votes: s.votes || [],
     };
     const you = { isOwner, god, seat: mine ? mine.seat : null };
@@ -464,6 +516,7 @@ export class Room {
       const r = roleOf(mine.seat);
       you.role = r;
       you.wolvesMet = !!s.wolvesMet;
+      Object.assign(you, Night.privateNight(s, mine.seat));
       // 狼人互认, after the wolves first meet. meet: 'meet' sees and is seen by the wolf team;
       // 'none' (石像鬼、机械狼… 大小狼不见面) neither; 'knows' (隐狼) is told the team but stays hidden from it.
       const mode = (x) => x.meet || (x.alone ? 'none' : 'meet');

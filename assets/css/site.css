@@ -96,3 +96,5 @@
 .lk-p-badge.lk-p-host { background: #3B86B6; }
 .lk-p-chip { display: inline-block; margin-right: 6px; font-size: 14px; white-space: nowrap; }
 .lk-p-ballots .lk-p-btn { margin: 0 4px 6px 0; }
+.lk-p-darkcard { background: #2b2f3a; color: #e8e8e8; border-color: #2b2f3a; }
+.lk-p-news { font-size: 17px; font-weight: bold; }
