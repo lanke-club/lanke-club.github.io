@@ -56,6 +56,7 @@ permalink: /play/
 <p><button id="lk-p-deal" class="lk-p-btn">发身份</button> <span class="lk-p-note">所有座位坐满后才能发。点座位上的「请离」可以清空座位，「设为房主」把房主交给别人。</span></p>
 </div>
 <div id="lk-p-owner-game">
+<p id="lk-p-meetrow"><button id="lk-p-meet" class="lk-p-btn">狼人见面</button> <span class="lk-p-note">首夜轮到狼人睁眼时点；在这之前狼人看不到队友（恶魔等先单独行动的特殊狼人也一样）。</span></p>
 <p>阶段：<button class="lk-p-btn lk-p-light" id="lk-p-prev">‹</button> <strong id="lk-p-phase"></strong> <button class="lk-p-btn lk-p-light" id="lk-p-next">›</button></p>
 <div class="lk-p-votectl">
 <p>投票：<select id="lk-p-vkind" class="lk-p-input"><option value="exile">放逐投票</option><option value="sheriff">警长竞选</option><option value="pk">平票 PK</option></select>
@@ -196,6 +197,7 @@ permalink: /play/
       var c = Array.from($('vcands').querySelectorAll('input:checked')).map(function (x) { return +x.value; });
       send({ t: 'vote', kind: $('vkind').value, candidates: c, seconds: +$('vsecs').value || 15 });
     };
+    $('meet').onclick = function () { send({ t: 'meet' }); };
     $('vclose').onclick = function () { send({ t: 'closevote' }); };
     setInterval(tick, 250);
     connect();
@@ -315,7 +317,7 @@ permalink: /play/
     if (mine) {
       $('peek').textContent = peek ? '收起身份' : '查看我的身份';
       $('secret').hidden = !peek;
-      var mates = Y.wolves ? (Y.wolves.length ? '<p><strong>你的狼队友：</strong>' + Y.wolves.map(function (w) { return w.seat + ' 号 ' + esc(w.name) + '（' + esc(w.role) + '）'; }).join('，') + '</p>' : '<p>你没有能见面的狼队友。</p>') : '';
+      var mates = mine.camp === '狼' && R.wolvesMeet && !Y.wolvesMet ? '<p class="lk-p-note">狼队友会在狼人首夜睁眼见面时显示。</p>' : Y.wolves ? (Y.wolves.length ? '<p><strong>你的狼队友：</strong>' + Y.wolves.map(function (w) { return w.seat + ' 号 ' + esc(w.name) + '（' + esc(w.role) + '）'; }).join('，') + '</p>' : '<p>你没有能见面的狼队友。</p>') : '';
       if (mine.camp === '狼' && mine.alone) mates = '<p>你不与狼队见面。</p>';
       $('secret').innerHTML = roleText(mine) + mates;
     }
@@ -362,6 +364,7 @@ permalink: /play/
     $('owner-game').hidden = !playing;
     $('owner-over').hidden = R.status !== 'over';
     $('phase').textContent = R.phase;
+    $('meetrow').hidden = !R.wolvesMeet || R.wolvesMet;
     if (owner && playing && !$('vcands').childElementCount) renderCands();
     if (owner && playing && $('vcands').childElementCount !== R.seats.filter(function (x) { return !x.dead; }).length) renderCands();
     renderVote();

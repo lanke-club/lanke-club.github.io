@@ -6,7 +6,7 @@
 //                                 {t:'state', room, you}; `room` is what everyone may see, `you` is
 //                                 private to that player (own role, wolf teammates; all roles for a
 //                                 房主 who is not seated, i.e. a human 上帝).
-// Client → server messages: sit, stand, owner (移交房主), deal, vote, ballot, closevote, dead, sheriff,
+// Client → server messages: sit, stand, owner (移交房主), deal, meet (狼人见面), vote, ballot, closevote, dead, sheriff,
 // phase, reveal, again, kick, unbind.
 //
 // Tokens are random strings each browser makes once and keeps in localStorage; they are the
@@ -307,6 +307,15 @@ export class Room {
         this.log(`房主移交给 ${seat.seat} 号 ${seat.name}`);
         return;
       }
+      case 'meet': { // 狼人首夜睁眼见面. Until then no wolf knows its teammates, so a special wolf
+        // that acts alone before the meeting (恶魔查验 etc.) does so without knowing them.
+        const e = needOwner(); if (e) return e;
+        if (s.status !== 'dealt') return '游戏还没开始';
+        if (s.wolvesMet) return '狼人已经见过面了';
+        s.wolvesMet = true;
+        this.log('狼人见面');
+        return;
+      }
       case 'vote': {
         const e = needOwner(); if (e) return e;
         if (s.status !== 'dealt') return '游戏还没开始';
@@ -343,6 +352,7 @@ export class Room {
         s.phase = '第1夜';
         s.vote = null;
         s.votes = [];
+        s.wolvesMet = false; // nobody learns wolf teammates until the wolves first open their eyes
         this.log(`第 ${s.game} 局发身份（${s.board.name}）`);
         return;
       }
@@ -426,6 +436,7 @@ export class Room {
       status: s.status,
       board: { name: s.board.name, id: s.board.id, roles: s.board.roles.map(({ name, role, count, camp, alone }) => ({ name, role, count, camp, alone })) },
       wolvesMeet: s.wolvesMeet,
+      wolvesMet: !!s.wolvesMet,
       hostSeated: s.hostSeated,
       phase: s.phase,
       sheriff: s.sheriff,
@@ -451,8 +462,9 @@ export class Room {
     if (mine && s.status !== 'lobby') {
       const r = roleOf(mine.seat);
       you.role = r;
+      you.wolvesMet = !!s.wolvesMet;
       // 狼人互认: wolves see each other, except roles marked alone (e.g. 机械狼、假面 不与狼队见面).
-      if (r && r.camp === '狼' && !r.alone && s.wolvesMeet) {
+      if (r && r.camp === '狼' && !r.alone && s.wolvesMeet && s.wolvesMet) {
         you.wolves = s.seats
           .filter((x) => x !== mine && roleOf(x.seat)?.camp === '狼' && !roleOf(x.seat).alone)
           .map((x) => ({ seat: x.seat, name: x.name, role: roleOf(x.seat).name }));

@@ -38,7 +38,12 @@ for (let i = 1; i <= 12; i++) {
 }
 const wolves = Object.keys(roles).filter((i) => roles[i].camp === '狼');
 assert(wolves.length === 4, '4 wolves');
-for (const w of wolves) assert(last[w].you.wolves.length === 3, 'wolf sees 3 mates');
+for (const w of wolves) assert(!last[w].you.wolves, 'no mates before the wolves meet');
+send(2, { t: 'meet' }); await wait();
+assert(last.err2 === '只有房主可以这样做', 'only owner opens the meeting');
+send(1, { t: 'meet' }); await wait();
+for (const w of wolves) assert(last[w].you.wolves.length === 3, 'wolf sees 3 mates after meeting');
+for (const i of Object.keys(roles).filter((i) => roles[i].camp !== '狼')) assert(!last[i].you.wolves, 'villager sees no wolves');
 const counts = {}; Object.values(roles).forEach((x) => (counts[x.name] = (counts[x.name] || 0) + 1));
 assert(counts['普狼'] === 4 && counts['村民'] === 4 && counts['预言家'] === 1, 'deck ' + JSON.stringify(counts));
 // 警长竞选: 1、2 上警, 3–8 投 1, 9–12 投 2
