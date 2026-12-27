@@ -29,6 +29,7 @@ permalink: /play/
 <a href="#" id="lk-p-copy">复制邀请链接</a> · <a href="/play/">离开</a></p>
 <p><span id="lk-p-gameline"></span><br><span id="lk-p-lineup" class="lk-p-lineup"></span></p>
 <div id="lk-p-stage" class="lk-p-card lk-p-stagecard" hidden></div>
+<p id="lk-p-pausebar" class="lk-p-note" hidden></p>
 
 <div id="lk-p-acts"></div>
 
@@ -215,6 +216,7 @@ permalink: /play/
   function stageText(G) {
     var st = G.stage || {};
     if (G.result) return '';
+    if (G.paused) return '⏸ <strong>' + esc(G.paused.why) + '</strong><br><span class="lk-p-note">暂停期间所有人闭眼、不能操作，计时停止；继续后接着倒计时。</span>';
     switch (st.type) {
       case 'night': return '🌙 第 ' + st.n + ' 夜 · 天黑请闭眼。轮到你行动时，下面会出现你的行动；没有就请安静等待。';
       case 'sign': return '<strong>警长竞选</strong>：想上警的请点「上警」' + timer(st.end);
@@ -232,6 +234,8 @@ permalink: /play/
       case 'skill': return '等待出局玩家决定是否发动技能' + timer(st.end);
       case 'badge': return '<strong>' + nm(st.seat) + '</strong> 移交警徽' + timer(st.end);
       case 'window': return (st.label ? esc(st.label) : '请稍等') + timer(st.end);
+      case 'paidao': return '🔪 <strong>' + st.by + ' 号拍刀</strong>：狼人 ' + st.wolves.join('、') + ' 号公开讨论，然后报出 ' + st.k + ' 次刀杀' + timer(st.end) +
+        '<br><span class="lk-p-note">只要好人还有任何可能让狼人无法屠边，好人立即获胜（法典 第四十五条）。</span>';
       default: return st.end ? '请稍等' + timer(st.end) : '';
     }
   }
@@ -311,6 +315,17 @@ permalink: /play/
     $('stage').hidden = !stTxt;
     $('stage').innerHTML = stTxt;
     $('stage').className = 'lk-p-card lk-p-stagecard' + (night ? ' lk-p-darkcard' : '');
+    // 暂停 / 继续 (法典 第四十九条): any seated player may pause; the one who paused or the 房主 goes on
+    var pb = $('pausebar'), playing = G && R.status === 'playing' && !G.result;
+    pb.hidden = !playing || (!Y.seat && !Y.isOwner);
+    if (!pb.hidden) {
+      var P = G.paused;
+      var canGo = P && (Y.isOwner || (P.by && P.by === Y.seat));
+      pb.innerHTML = P ? (canGo ? '<button class="lk-p-btn" id="lk-p-resume">继续游戏</button>' : (P.drop ? '掉线的玩家重新连上后自动继续，最长暂停 10 分钟。' : '等待 ' + P.by + ' 号或房主继续。'))
+        : '<button class="lk-p-btn lk-p-light" id="lk-p-pause">暂停</button> 出了意外（掉线、技术问题、规则疑问）时用，每人每局最多 3 次；玩家掉线 45 秒会自动暂停。';
+      if ($('pause')) $('pause').onclick = function () { if (confirmTwice(this)) send({ t: 'pause' }); };
+      if ($('resume')) $('resume').onclick = function () { send({ t: 'resume' }); };
+    }
     var sid = G && G.stage ? G.stage.type + ':' + G.stage.id : null;
     if (sid !== lastStage) { picks = {}; lastStage = sid; }
 

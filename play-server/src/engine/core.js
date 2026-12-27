@@ -20,6 +20,7 @@ export const DEFAULTS = {
   speech: 120, campaign: 90, pk: 90, lastWords: 180, extra: 60, // 发言 / 警上发言 / PK 发言 / 遗言 / 加时卡 (上帝工作事项: 发言2分钟, 遗言3分钟)
   sign: 12, withdraw: 10, vote: 15, order: 15, guipiao: 20, skill: 30, badge: 15, window: 15, // skill: 开枪等死后技能 30 秒思考
   roundMin: 15, roundMax: 45, wolfFirst: 120, wolfMax: 90, jitter: 6, // 狼人: 第一夜 2 分钟, 之后 1 分 30 秒
+  paidao: 90, // 拍刀后狼人公开讨论的时长 (法典 第四十五条)
 };
 
 // ---------------------------------------------------------------- helpers (used by roles and boards)
@@ -38,7 +39,7 @@ export function tell(g, n, text) {
   secret(g, `→ ${n} 号：${text}`);
 }
 // death causes and kill kinds in words, for the log
-const CAUSE = { knife: '刀杀', wolf: '狼人', poison: '毒杀', kill: '技能击杀', boom: '自爆', exile: '放逐', shoot: '枪杀', concede: '交牌' };
+const CAUSE = { paidao: '拍刀', knife: '刀杀', wolf: '狼人', poison: '毒杀', kill: '技能击杀', boom: '自爆', exile: '放逐', shoot: '枪杀', concede: '交牌' };
 export const causeText = (c) => CAUSE[c] || c || '';
 export const say = (g, text) => { g.log.push({ k: (g.k2 = (g.k2 || 0) + 1), day: g.day, night: g.night, phase: g.phase, text }); };
 export const secret = (g, text) => { g.secret.push({ k: (g.k2 = (g.k2 || 0) + 1), day: g.day, night: g.night, phase: g.phase, text }); };
@@ -127,7 +128,7 @@ export function next(g) {
 
 export function deadline(g) {
   const st = g.stage;
-  if (!st || st.type === 'end' || g.result) return null;
+  if (!st || st.type === 'end' || g.result || g.paused) return null;
   if (st.type === 'night') return Night.deadline(g);
   return st.end ?? null;
 }
@@ -142,6 +143,23 @@ export function tick(g, now) {
     moved = true;
   }
   return moved;
+}
+
+// ---------------------------------------------------------------- 暂停 (法典 第四十九条)
+// While paused nobody acts and no timer runs; on resume every running timer is pushed back by the pause.
+export function pause(g, now, why, by = 0) {
+  if (g.result || g.paused || !g.stage) return '现在不能暂停';
+  g.now = now;
+  g.paused = { at: now, why, by };
+  say(g, `游戏暂停：${why}`);
+}
+export function resume(g, now, why = '') {
+  if (!g.paused) return '游戏没有暂停';
+  const d = Math.max(0, now - g.paused.at), st = g.stage;
+  g.now = now;
+  if (st) { if (st.end != null) st.end += d; if (st.rs != null) st.rs += d; }
+  g.paused = null;
+  say(g, `游戏继续${why ? '（' + why + '）' : ''}`);
 }
 
 const ENTER = {
@@ -161,6 +179,7 @@ const ENTER = {
   skill: (g, st) => skillEnter(g, st),
   badge: (g, st) => { if (g.sheriff !== st.seat) return false; st.end = g.now + g.cfg.badge * 1000; return true; },
   window: (g, st) => windowEnter(g, st),
+  paidao: (g, st) => paidaoEnter(g, st),
   end: () => true,
 };
 const TIMEUP = {
@@ -175,6 +194,7 @@ const TIMEUP = {
   skill: (g, st) => skillTimeout(g, st),
   badge: (g, st) => badgeDone(g, st, 0),
   window: (g, st) => windowTimeout(g, st),
+  paidao: (g) => endGame(g, '好人阵营', '狼人拍刀后没有报出刀法'),
 };
 const CALLS = {
   announce: (g) => announce(g),
@@ -273,7 +293,74 @@ export function checkWin(g) {
   if (g.result) return true;
   const w = (B(g).win || tuBian)(g);
   if (w) endGame(g, w);
-  return !!w;
+  else if (canBind(g)) endGame(g, '狼人阵营', '绑票');
+  return !!g.result;
+}
+
+// ---------------------------------------------------------------- 绑票 / 拍刀 (法典 第四十三、四十五条)
+// inert: a living good player with no skill left that could change who dies or who is exiled.
+// Deliberately short — any role not listed counts as "may still act", so the engine never ends a game
+// that a human 上帝 would let go on (the game then simply plays out).
+const INFO_ONLY = new Set(['普通村民', '预言家', '通灵师']);
+export function inert(g, n) {
+  if (F(g, n).lost === true) return true;
+  const key = g.roles[n];
+  if (INFO_ONLY.has(key)) return true;
+  if (key === '白痴') return true; // 只能免于放逐，改变不了刀口和票数对比
+  if (key === '女巫') return !!(F(g, n).antidoteUsed && F(g, n).poisonUsed);
+  return false;
+}
+// boards where the engine may judge 绑票/拍刀: plain 屠边, no third party, every wolf opens eyes with the others
+export function wolfShortcuts(g) {
+  if (g.mem.shortcuts !== undefined) return g.mem.shortcuts;
+  const b = B(g);
+  const ok = !b.win && !b.noShortcuts && !g.seats.some((n) => g.camp[n] === '三') &&
+    g.seats.filter((n) => g.camp[n] === '狼').every((n) => (R(g, n).meet || 'meet') === 'meet' && !R(g, n).awaken);
+  return (g.mem.shortcuts = ok);
+}
+function canBind(g) {
+  if (!wolfShortcuts(g) || g.phase === 'setup') return false;
+  const a = living(g), wolves = a.filter((n) => g.camp[n] === '狼'), good = a.filter((n) => g.camp[n] === '好');
+  if (!wolves.length || !good.length || a.length !== wolves.length + good.length) return false;
+  if (!(wolves.length > good.length || (wolves.length === good.length && !good.includes(g.sheriff)))) return false;
+  return good.every((n) => inert(g, n));
+}
+export function canPaidao(g, n) {
+  return wolfShortcuts(g) && !g.result && !g.paused && g.alive[n] && g.camp[n] === '狼' && g.stage?.type !== 'paidao' && paidaoKnives(g) > 0;
+}
+// 白天有人被放逐之前拍刀：刀数 = 存活狼人数 − 1；其他时候 = 存活狼人数
+function paidaoKnives(g) {
+  const wolves = living(g).filter((x) => g.camp[x] === '狼').length;
+  return g.phase === 'night' || g.votes.some((v) => v.day === g.day && v.exiled) ? wolves : wolves - 1;
+}
+// 拍刀: wolves reveal, talk openly, then name the targets. Called from a day act or from the wolves' night step.
+export function startPaidao(g, n) {
+  const night = g.phase === 'night';
+  const wolves = living(g).filter((x) => g.camp[x] === '狼');
+  const k = paidaoKnives(g);
+  for (const x of wolves) flip(g, x);
+  say(g, `${n} 号拍刀。存活的狼人：${wolves.map((x) => `${x} 号（${g.shown[x]}）`).join('、')}`);
+  g.queue = [];
+  g.phase = 'day';
+  front(g, { type: 'paidao', k, wolves, by: n, night });
+  next(g);
+}
+function paidaoEnter(g, st) {
+  st.end = g.now + g.cfg.paidao * 1000;
+  if (st.k <= 0) { endGame(g, '好人阵营', '拍刀：狼人没有刀杀次数'); return false; }
+  say(g, `狼人公开讨论 ${g.cfg.paidao} 秒，然后报出 ${st.k} 次刀杀的对象和顺序`);
+  return true;
+}
+function paidaoJudge(g, st, targets) {
+  say(g, `狼人刀法：${targets.map((t) => t + ' 号').join(' → ')}`);
+  const left = living(g).filter((x) => !targets.includes(x));
+  const gods = left.filter((x) => g.camp[x] === '好' && g.kind[x] === '神').length;
+  const folk = left.filter((x) => g.camp[x] === '好' && g.kind[x] === '民').length;
+  if (gods && folk) return endGame(g, '好人阵营', '拍刀未能屠边');
+  const live = living(g).filter((x) => g.camp[x] === '好' && !inert(g, x));
+  if (live.length) return endGame(g, '好人阵营', `拍刀失败：${live.map((x) => `${x} 号（${g.shown[x]}）`).join('、')}仍可能发动技能`);
+  for (const t of targets) { g.alive[t] = false; g.deaths.push({ seat: t, cause: 'paidao', label: `第 ${g.day} 天`, phase: 'day' }); }
+  endGame(g, '狼人阵营', '拍刀成功');
 }
 export function endGame(g, winner, why = '') {
   if (g.result) return;
@@ -561,12 +648,15 @@ export function act(g, seat, m, now) {
   if (g.result) return '游戏已结束';
   const st = g.stage;
   if (!st) return '游戏还没开始';
+  if (g.paused) return '游戏已暂停';
   const key = m.key || '', form = m.form;
   g.opts = Array.isArray(m.opts) ? m.opts.map(String).slice(0, 20) : [];
   const targets = [...new Set((Array.isArray(m.targets) ? m.targets : []).map((x) => x | 0))].filter((x) => g.seats.includes(x));
   if (key.startsWith('night:')) {
     if (st.type !== 'night') return '现在不是夜间';
-    return Night.act(g, seat, key.slice(6), form, targets);
+    const err = Night.act(g, seat, key.slice(6), form, targets);
+    if (!err && g.nd?.paidao) startPaidao(g, g.nd.paidao);
+    return err;
   }
   if (key.startsWith('day:')) {
     const a = dayActs(g, seat).find((x) => x.id === key.slice(4));
@@ -631,6 +721,13 @@ export function act(g, seat, m, now) {
       if (v && (!g.alive[v] || v === seat || !canBeSheriff(g, v))) return '只能交给存活的玩家';
       return badgeDone(g, st, v);
     }
+    case 'paidao': {
+      if (st.type !== 'paidao' || !st.wolves.includes(seat) || !g.alive[seat]) return '现在不能报刀法';
+      const cands = living(g).filter((x) => g.camp[x] !== '狼');
+      if (!targets.length || targets.length > st.k || targets.some((t) => !cands.includes(t))) return `请选 1–${st.k} 名存活的好人`;
+      paidaoJudge(g, st, targets);
+      return next(g);
+    }
     case 'window': {
       if (st.type !== 'window') return '现在不能这样做';
       const w = winDef(g, st);
@@ -658,6 +755,11 @@ export function dayActs(g, n) {
   const out = [];
   if (!F(g, n).lost) out.push(...(R(g, n).dayActs?.(g, n) || []));
   out.push(...(B(g).dayActs?.(g, n) || []));
+  if (canPaidao(g, n)) out.push({
+    id: 'paidao', title: '拍刀', text: '所有狼人翻牌公开讨论，然后报出刀法；若好人仍有任何可能让你们无法屠边，好人立即获胜（法典 第四十五条）',
+    forms: [{ id: 'paidao', label: '拍刀', danger: true, min: 0, max: 0 }],
+    use: (g, n) => startPaidao(g, n),
+  });
   return out.filter(Boolean);
 }
 
@@ -670,7 +772,7 @@ export function view(g, seat) {
     alive: g.alive, ghost: g.ghost, flipped: g.flipped,
     campaign: g.campaign ? { cands: g.campaign.cands, out: g.campaign.out } : null,
     dead: Object.fromEntries(g.deaths.map((d) => [d.seat, d.label])), log: g.log.slice(-80), votes: g.votes.map(pubVote),
-    stage: pubStage(g, st), marks: Object.assign({}, ...hook(g, 'marks').filter(Boolean)),
+    paused: g.paused || null, stage: pubStage(g, st), marks: Object.assign({}, ...hook(g, 'marks').filter(Boolean)),
   };
   if (g.result) {
     pub.roles = Object.fromEntries(g.seats.map((n) => [n, { name: g.shown[n], key: g.roles[n], camp: g.camp[n] }]));
@@ -701,6 +803,7 @@ function pubStage(g, st) {
     case 'skill': return { ...base, seats: st.seats };
     case 'window': return { ...base, label: st.label };
     case 'order': return { ...base, single: st.single };
+    case 'paidao': return { ...base, k: st.k, wolves: st.wolves, by: st.by };
     default: return base;
   }
 }
@@ -733,6 +836,8 @@ function prompts(g, n) {
     }
   }
   if (st.type === 'badge' && st.seat === n) out.push({ key: 'badge', title: '处理警徽', forms: [{ id: 'give', label: '移交警徽', ...seats1(living(g).filter((x) => x !== n && canBeSheriff(g, x))) }, { id: 'tear', label: '撕毁警徽', danger: true }] });
+  if (st.type === 'paidao' && st.wolves.includes(n) && g.alive[n])
+    out.push({ key: 'paidao', title: '报出刀法', text: `按顺序点选最多 ${st.k} 名好人（点选顺序就是刀杀顺序），任何一名狼人确认即可`, forms: [{ id: 'knives', label: '刀法', min: 1, max: st.k, cands: living(g).filter((x) => g.camp[x] !== '狼') }] });
   if (st.type === 'window') {
     const w = winDef(g, st);
     if (w && w.who(g, st).includes(n)) { const p = w.prompt(g, n, st); if (p) out.push({ key: 'window', ...p }); }

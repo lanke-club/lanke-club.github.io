@@ -37,6 +37,22 @@ for (let i = 1; i <= n; i++) {
   assert(!s.game.roles, 'no roles in public view while playing');
 }
 console.log(`room ${code} · ${last[1].room.boardName} · playing…`);
+// 暂停 / 继续 by hand
+send(3, { t: 'pause' }); await wait();
+assert(last[1].game.paused && last[1].game.paused.by === 3, 'seat 3 paused');
+send(4, { t: 'resume' }); await wait();
+assert(errs[4] && last[1].game.paused, 'seat 4 cannot resume: ' + errs[4]);
+send(3, { t: 'resume' }); await wait();
+assert(!last[1].game.paused, 'seat 3 resumed');
+// 掉线 → auto pause → back → auto resume
+socks[4].onmessage = null; socks[4].close();
+await wait(10000);
+assert(last[1].game.paused && last[1].game.paused.drop, 'auto-paused after seat 5 dropped: ' + JSON.stringify(last[1].game.paused));
+socks[4] = new WebSocket(`${BASE.replace('http', 'ws')}/api/rooms/${code}/ws?token=${tok(5)}`);
+socks[4].onmessage = (e) => { const m = JSON.parse(e.data); if (m.t === 'state') last[5] = m; else if (m.t === 'error') errs[5] = m.error; };
+await new Promise((ok) => (socks[4].onopen = ok)); await wait(800);
+assert(!last[1].game.paused, 'resumed when seat 5 came back');
+console.log('pause ok');
 const t0 = Date.now();
 let acted = 0;
 while (Date.now() - t0 < 20 * 60e3) {
@@ -45,8 +61,8 @@ while (Date.now() - t0 < 20 * 60e3) {
   for (let i = 1; i <= n; i++) {
     const me = last[i]?.you.me;
     for (const p of me?.prompts || []) {
-      if (!p.forms.length || Math.random() < 0.3) continue;
-      const fs = p.forms.filter((f) => f.id !== 'extra');
+      if (!p.forms.length || Math.random() < 0.3 || p.key === 'day:paidao') continue;
+      const fs = p.forms.filter((f) => f.id !== 'extra' && f.id !== 'paidao');
       if (!fs.length) continue;
       const f = fs.find((x) => x.max && x.cands?.length && Math.random() < 0.7) || pick(fs);
       const targets = f.max ? [...f.cands].sort(() => Math.random() - 0.5).slice(0, Math.max(f.min ?? 1, 1)) : [];

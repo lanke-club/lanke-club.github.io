@@ -13,6 +13,10 @@ const choose = (a) => a[r(a.length)];
 function botMove(g, seat, p) {
   const forms = (p.forms || []).filter((f) => !(f.max && (!f.cands || f.cands.length < (f.min ?? 0))));
   if (!forms.length) return null;
+  if (!process.env.PAIDAO && (p.key === 'day:paidao' || forms.some((f) => f.id === 'paidao'))) {
+    if (p.key === 'day:paidao') return null;
+    forms.splice(forms.findIndex((f) => f.id === 'paidao'), 1);
+  }
   if (p.key.startsWith('day:') && r(100) > 3) return null; // day skills rarely
   if (p.key === 'withdraw' && r(100) > 15) return null;
   if (p.key === 'speech' && r(100) < 10) return { key: p.key, form: forms.find((f) => f.id === 'extra') ? 'extra' : 'done' };
@@ -58,6 +62,16 @@ function play(id, seed) {
       }
     }
     E.view(g, 0);
+    // pauses at random moments: nothing may move while paused, and timers carry on after
+    if (!g.paused && r(300) === 0) { if (E.pause(g, now, '测试暂停', 1)) throw new Error('pause refused'); }
+    if (g.paused) {
+      if (E.act(g, g.seats[0], { key: 'ballot', form: 'abstain' }, now) !== '游戏已暂停') throw new Error('acted while paused');
+      if (E.deadline(g) != null) throw new Error('deadline while paused');
+      const before = g.stage.end ?? g.stage.rs;
+      now += 60000; E.resume(g, now);
+      const after = g.stage.end ?? g.stage.rs;
+      if (before != null && after - before !== 60000) throw new Error('timer not shifted');
+    }
     const d = E.deadline(g);
     if (d == null) { if (g.result) return g; throw new Error('stuck at ' + JSON.stringify(g.stage).slice(0, 200)); }
     now = Math.max(now + 500, Math.min(d, now + 20000));
@@ -76,6 +90,7 @@ for (const id of ids) {
     try {
       const g = play(id, i * 7919 + 1);
       wins[g.result.winner] = (wins[g.result.winner] || 0) + 1;
+      if (process.env.WHY && g.result.why) { const w = g.result.why.replace(/\d+ 号（[^）]*）/g, 'X').slice(0, 20); wins[w] = (wins[w] || 0) + 1; }
     } catch (e) {
       fails++;
       if (!first) first = `seed ${i * 7919 + 1}: ${e.stack.split('\n').slice(0, 4).join(' | ')}`;

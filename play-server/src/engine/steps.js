@@ -1,6 +1,6 @@
 // Building blocks for night steps. A board puts them into rounds; see night.js.
 
-import { F, R, M, living, livingOf, tell, secret, hook, seatList } from './core.js';
+import { F, R, M, living, livingOf, tell, secret, hook, seatList, canPaidao } from './core.js';
 import { mark, did, aim, kill, blocked } from './night.js';
 
 export const T = (cands, max = 1, min = 1) => ({ min, max, cands });
@@ -85,6 +85,8 @@ export function meet(g, seats, label = '狼人') {
 }
 export function knowsAdd(g, n, seat, label) { (F(g, n).knows = F(g, n).knows || {})[seat] = label; }
 
+// 夜间拍刀: only in the main wolves step, with every living wolf awake in it
+const paidaoTonight = (g, team, id) => id === 'wolves' && canPaidao(g, team[0]) && living(g).filter((x) => g.camp[x] === '狼').every((x) => team.includes(x));
 export const knifeable = (g) => living(g).filter((n) => !R(g, n).leader && !F(g, n).leader);
 
 // 上帝工作事项: 非第三方版型一人报出刀法即可 (the latest pick by any wolf counts);
@@ -115,10 +117,17 @@ export function wolves(o = {}) {
       for (const x of t) lines.push(`${x} 号：${picks[x] === undefined ? '还没选' : picks[x] ? '刀 ' + picks[x] + ' 号' : '空刀'}`);
       lines.push(thirdBoard(g) ? '第三方版型：所有人选同一个目标才算数，时间到还没统一就是空刀' : '任何一名狼人选定即可，以最后一次选择为准；时间到还没人选就是空刀');
       const cands = o.cands ? o.cands(g) : knifeable(g);
-      return { text: lines.join('\n'), forms: [{ id: 'kill', label: '刀', ...T(cands) }, { id: 'none', label: '空刀' }], mine: picks[n] };
+      const forms = [{ id: 'kill', label: '刀', ...T(cands) }, { id: 'none', label: '空刀' }];
+      if (paidaoTonight(g, t, id)) forms.push({ id: 'paidao', label: '拍刀（翻牌公开讨论后报出刀法，法典 第四十五条）', danger: true });
+      return { text: lines.join('\n'), forms, mine: picks[n] };
     },
     act(g, n, form, targets) {
       if (stop(g)) return stop(g);
+      if (form === 'paidao') {
+        if (!paidaoTonight(g, team(g), id)) return '现在不能拍刀';
+        g.nd.paidao = n;
+        return;
+      }
       const cands = o.cands ? o.cands(g) : knifeable(g);
       const err = check([{ id: 'kill', ...T(cands) }, { id: 'none' }], form, targets);
       if (err) return err;

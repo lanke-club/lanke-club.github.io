@@ -65,6 +65,7 @@ const clean = (s, n = 40) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').t
 const sizeOf = (id) => (BOARDS[id] ? BOARDS[id].players || Object.values(BOARDS[id].deck).reduce((a, c) => a + c, 0) - (BOARDS[id].hidden || 0) : 0);
 // npm run dev:test: every timer a couple of seconds, for the end-to-end test
 const FAST = { speech: 2, campaign: 2, pk: 2, lastWords: 1, extra: 2, sign: 2, withdraw: 1, vote: 2, order: 1, guipiao: 1, skill: 2, badge: 1, window: 1, roundMin: 1, roundMax: 2, wolfFirst: 3, wolfMax: 3, jitter: 0 };
+const DROP = 45e3, MAX_PAUSE = 600e3; // 掉线 45 秒自动暂停；暂停最长 10 分钟
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 
 export class Room {
@@ -82,23 +83,55 @@ export class Room {
   async save() {
     this.s.updated = Date.now();
     await this.ctx.storage.put('room', this.s);
-    // One alarm: the game's next deadline, or deleting the room two days after the last change.
-    const d = this.s.g && !this.s.g.result ? E.deadline(this.s.g) : null;
-    await this.ctx.storage.setAlarm(d || Date.now() + 2 * 86400e3);
+    // One alarm: the game's next deadline, a disconnect check, the end of a long pause — or deleting
+    // the room two days after the last change.
+    const g = this.s.g, live = g && !g.result;
+    const times = [live && E.deadline(g), live && this.s.checkAt, live && g.paused && g.paused.at + MAX_PAUSE].filter(Boolean);
+    await this.ctx.storage.setAlarm(times.length ? Math.min(...times) : Date.now() + 2 * 86400e3);
+  }
+
+  // 掉线: a living player (or one still speaking after death) with no open connection for DROP ms pauses
+  // the game; it goes on by itself when they are all back, or after MAX_PAUSE.
+  offline() {
+    const s = this.s, g = s.g;
+    if (!g || g.result || s.status !== 'playing') return [];
+    return s.seats.filter((x) => (g.alive[x.seat] || g.ghost[x.seat]) && (!x.token || this.ctx.getWebSockets(x.token).length === 0)).map((x) => x.seat);
+  }
+  presence(now) {
+    const s = this.s, g = s.g;
+    if (!g || g.result || s.status !== 'playing') return;
+    const off = this.offline();
+    if (g.paused && g.paused.drop && !off.length) { E.resume(g, now, '掉线的玩家回来了'); return; }
+    if (g.paused && now >= g.paused.at + MAX_PAUSE) { E.resume(g, now, '暂停超过 10 分钟，自动继续'); return; }
+    if (off.length && !g.paused) {
+      s.off = s.off || {};
+      for (const n of Object.keys(s.off)) if (!off.includes(+n)) delete s.off[n];
+      for (const n of off) s.off[n] = s.off[n] || now;
+      const drop = this.env.GAME_FAST === "1" ? 3e3 : DROP;
+      const late = off.filter((n) => now - s.off[n] >= drop);
+      if (late.length) { E.pause(g, now, `${late.join('、')} 号掉线，等待重新连接`, 0); g.paused.drop = true; s.off = {}; s.checkAt = null; }
+      else s.checkAt = Math.min(...off.map((n) => s.off[n])) + drop;
+    } else if (!off.length) { s.off = {}; s.checkAt = null; }
   }
 
   async alarm() {
     if (!(await this.load())) return;
     const g = this.s.g;
+    if (g && !g.result && (g.paused || this.s.checkAt)) {
+      const was = JSON.stringify(g.paused);
+      this.presence(Date.now());
+      if (JSON.stringify(g.paused) !== was) { await this.save(); this.broadcast(); return; }
+    }
     if (g && !g.result && E.deadline(g) != null) {
       if (Date.now() >= E.deadline(g) - 50) {
         E.tick(g, Date.now());
         await this.finish();
         await this.save();
         this.broadcast();
-      } else await this.ctx.storage.setAlarm(E.deadline(g));
+      } else await this.save();
       return;
     }
+    if (g && !g.result && g.paused) { await this.save(); return; }
     if (Date.now() - (this.s.updated || 0) >= 2 * 86400e3 - 60e3) {
       for (const ws of this.ctx.getWebSockets()) try { ws.close(4004, 'gone'); } catch {}
       await this.ctx.storage.deleteAll();
@@ -129,6 +162,10 @@ export class Room {
     if (token.length < 16) return json({ error: '缺少身份令牌' }, 400);
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1], [token]);
+    if (this.s.g && this.s.g.paused && this.s.g.paused.drop) {
+      this.presence(Date.now());
+      if (!this.s.g.paused) { await this.save(); this.broadcast(); }
+    }
     pair[1].send(JSON.stringify(this.view(token)));
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
@@ -148,7 +185,14 @@ export class Room {
     this.broadcast();
   }
 
-  webSocketClose(ws, code) { try { ws.close(code, 'bye'); } catch {} }
+  async webSocketClose(ws, code) {
+    try { ws.close(code, 'bye'); } catch {}
+    if (!(await this.load()) || !this.s.g || this.s.g.result) return;
+    this.presence(Date.now());
+    // the closing socket may still be listed right now: look again shortly
+    if (!this.s.g.paused && !this.s.checkAt) this.s.checkAt = Date.now() + 5000;
+    await this.save();
+  }
 
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
@@ -266,6 +310,22 @@ export class Room {
         const targets = Array.isArray(m.targets) ? m.targets.map((x) => x | 0).slice(0, 12) : [];
         const opts = Array.isArray(m.opts) ? m.opts.map((x) => clean(x, 20)).slice(0, 12) : [];
         return E.act(s.g, mine.seat, { key: clean(m.key, 40), form: clean(m.form, 40), targets, opts }, now) || undefined;
+      }
+      case 'pause': {
+        if (!mine) return '你没有入座';
+        if (s.status !== 'playing' || !s.g) return '游戏还没开始';
+        const used = (s.g.pauses = s.g.pauses || {});
+        if ((used[mine.seat] || 0) >= 3 && !isOwner) return '每人每局最多暂停 3 次';
+        const why = clean(m.why, 30);
+        const err = E.pause(s.g, now, `${mine.seat} 号暂停${why ? '：' + why : ''}`, mine.seat);
+        if (!err) used[mine.seat] = (used[mine.seat] || 0) + 1;
+        return err;
+      }
+      case 'resume': {
+        if (!s.g || !s.g.paused) return '游戏没有暂停';
+        const p = s.g.paused;
+        if (!isOwner && !(mine && p.by === mine.seat)) return p.drop ? '掉线的玩家回来后会自动继续，房主也可以直接继续' : `只有 ${p.by} 号或房主可以继续`;
+        return E.resume(s.g, now, mine ? `${mine.seat} 号继续` : '');
       }
       case 'abort': {
         const e = needOwner(); if (e) return e;
