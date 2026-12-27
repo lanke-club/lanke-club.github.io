@@ -5,7 +5,16 @@
   url: /资源中心/
   children:
     - title: 烂柯法典
-      url: /wp-content/uploads/2024/06/第二版狼人杀法典.pdf
+      url: /资源中心/烂柯法典/
+    - title: 社团文件
+      url: /docs/
+      children:
+        - { title: 行为规范, url: /docs/conduct/ }
+        - { title: 推荐入群制度, url: /docs/join/ }
+        - { title: 上帝工作事项, url: /docs/host/ }
+        - { title: 夜间手势总结, url: /docs/gestures/ }
+    - title: 历届赛事
+      url: /archive/
     - title: 烂柯游艺社角色全册
       url: /character-catalog/
       children:

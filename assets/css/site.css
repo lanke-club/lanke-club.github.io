@@ -110,3 +110,11 @@
 .lk-p-vtile { position: relative; width: 200px; }
 .lk-p-vtile video { width: 200px; height: 150px; background: #111; border-radius: 4px; object-fit: cover; }
 .lk-p-vtile span { position: absolute; left: 6px; bottom: 6px; font-size: 12px; background: rgba(0,0,0,.6); color: #fff; padding: 0 5px; border-radius: 3px; }
+
+/* Native docs pages (法典 / 社团文件 / 历届赛事) */
+.lk-doc-note { font-size: .9em; color: #666; border-left: 3px solid #ddd; padding: .2em .8em; }
+.lk-sign { text-align: right; }
+.lk-doc-video { display: block; width: 100%; max-width: 720px; margin: .8em 0; border-radius: 6px; background: #000; }
+.lk-doc table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: .92em; }
+.lk-doc th, .lk-doc td { border: 1px solid #ddd; padding: .45em .6em; vertical-align: top; }
+.lk-doc th { background: #f6f6f6; }
