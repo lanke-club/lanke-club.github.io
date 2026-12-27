@@ -90,6 +90,8 @@ export function create(boardId, names, cfg = {}, seed = 1) {
   delete g.cfg.extraUsed;
   const deck = b.deal ? b.deal(g) : shuffle(g, Object.entries(b.deck).flatMap(([k, c]) => Array(c).fill(k)));
   if (deck.length !== seats.length) throw new Error(`${b.name} 需要 ${deck.length} 人`);
+  cardDeal(g, deck, cfg.wish || {}, cfg.avoid || {});
+  delete g.cfg.wish; delete g.cfg.avoid;
   deck.forEach((c, i) => {
     const n = i + 1, key = typeof c === 'string' ? c : c.key;
     if (!ROLES[key]) throw new Error('unknown role ' + key);
@@ -98,6 +100,29 @@ export function create(boardId, names, cfg = {}, seed = 1) {
   });
   hook(g, 'setup');
   return g;
+}
+
+// 金狼杯卡片 (赛制 三): 点将卡 wish {seat: role} gets that card if the deck has one left; 更新卡 avoid
+// {seat: role} gets a card other than that one. Only swaps cards between seats, so the deck is unchanged.
+function cardDeal(g, deck, wish, avoid) {
+  const key = (c) => (typeof c === 'string' ? c : c.key);
+  const locked = new Set();
+  const swap = (i, j) => { const t = deck[i]; deck[i] = deck[j]; deck[j] = t; };
+  for (const [n, k] of Object.entries(wish)) {
+    const i = +n - 1;
+    if (key(deck[i]) === k) { locked.add(i); continue; }
+    const js = deck.map((c, j) => j).filter((j) => !locked.has(j) && j !== i && key(deck[j]) === k);
+    if (!js.length) continue;
+    swap(i, js[rand(g, js.length)]); locked.add(i);
+  }
+  for (const [n, k] of Object.entries(avoid)) {
+    const i = +n - 1;
+    if (locked.has(i) || key(deck[i]) !== k) { locked.add(i); continue; }
+    const ok = (j) => !locked.has(j) && j !== i && key(deck[j]) !== k && avoid[j + 1] !== key(deck[i]);
+    const js = deck.map((c, j) => j).filter(ok);
+    if (js.length) swap(i, js[rand(g, js.length)]);
+    locked.add(i);
+  }
 }
 
 export function start(g, now) {
@@ -234,7 +259,7 @@ function announce(g) {
   else say(g, `第 ${g.night} 夜死亡：${seatList(seats)}`);
   const follow = [];
   for (const d of list) {
-    die(g, d.seat, { final: true, cause: d.cause, night: true, lastWords: g.night === 1 && !d.noWords, quiet: true, out: follow, noSkill: d.noSkill, why: d.why });
+    die(g, d.seat, { final: true, cause: d.cause, by: d.by, actor: d.actor, night: true, lastWords: g.night === 1 && !d.noWords, quiet: true, out: follow, noSkill: d.noSkill, why: d.why });
     if (g.result) return;
   }
   for (const t of noticeLines(g, 'afterAnnounce')) say(g, t);
@@ -254,7 +279,7 @@ export function die(g, n, opts = {}) {
   }
   const label = opts.night ? `第 ${g.night} 夜` : `第 ${g.day} 天`;
   g.alive[n] = false;
-  g.deaths.push({ seat: n, cause: opts.cause || '', label, phase: g.phase });
+  g.deaths.push({ seat: n, cause: opts.cause || '', label, phase: g.phase, by: opts.by, actor: opts.actor, day: g.day, night: opts.night ? g.night : 0 });
   secret(g, `${n} 号（${g.shown[n]}）死亡：${causeText(opts.cause)}`);
   if (!opts.quiet) say(g, `${n} 号死亡${opts.why ? '（' + opts.why + '）' : ''}`);
   const follow = [];
@@ -431,6 +456,7 @@ function withdrawDone(g) {
 
 export function setSheriff(g, n, why) {
   g.sheriff = n || null;
+  if (n) (g.sheriffLog = g.sheriffLog || []).push({ seat: n, day: g.day, how: /接过/.test(why || '') ? 'pass' : 'elect' });
   if (n) say(g, `${n} 号${why || '成为警长'}`);
 }
 
@@ -468,7 +494,7 @@ function closeVote(g, st) {
     tally[t] = (tally[t] || 0) + voteWeight(g, n, t, st);
   }
   hook(g, 'tallyBonus', st, tally);
-  const rec = { label: st.label, kind: st.kind, cast, tally, cands: st.cands, day: g.day, voters: st.voters };
+  const rec = { label: st.label, kind: st.kind, cast, tally, cands: st.cands, day: g.day, voters: st.voters, sheriff: g.sheriff || 0, guipiao: (g.guipiao || []).slice() };
   rec.leaders = leadersOf(tally);
   g.votes.push(rec);
   const parts = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([t, v]) => `${t} 号 ${v} 票`);

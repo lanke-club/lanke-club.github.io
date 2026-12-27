@@ -11,6 +11,7 @@
 import * as E from './engine/core.js';
 import { BOARDS } from './boards/index.js';
 import { ROLES } from './engine/roles.js';
+import { medals } from './engine/medals.js';
 
 export default {
   async fetch(req, env) {
@@ -66,6 +67,10 @@ const sizeOf = (id) => (BOARDS[id] ? BOARDS[id].players || Object.values(BOARDS[
 // npm run dev:test: every timer a couple of seconds, for the end-to-end test
 const FAST = { speech: 2, campaign: 2, pk: 2, lastWords: 1, extra: 2, sign: 2, withdraw: 1, vote: 2, order: 1, guipiao: 1, skill: 2, badge: 1, window: 1, roundMin: 1, roundMax: 2, wolfFirst: 3, wolfMax: 3, jitter: 0 };
 const DROP = 45e3, MAX_PAUSE = 600e3; // 掉线 45 秒自动暂停；暂停最长 10 分钟
+// 正式比赛: 第九届金狼杯. Names must be on the roster (/play/players.json); 更新卡/点将卡 holders come from
+// the season's cards.json, which the site computes from the game files.
+const OFFICIAL = { season: 's9', name: '第九届金狼杯' };
+const DEAL_MS = 30e3; // 发牌前用卡的窗口
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 
 export class Room {
@@ -73,6 +78,19 @@ export class Room {
     this.ctx = ctx;
     this.env = env;
     this.s = null; // room state, loaded lazily
+  }
+
+  // roster and card holders from the site, kept for 5 minutes
+  async refresh() {
+    const c = this.cache;
+    if (c && Date.now() - c.at < 300e3) return c;
+    const site = this.env.SITE || 'https://lanke.fun';
+    const get = async (path, dflt) => {
+      try { const r = await fetch(site + path, { cf: { cacheTtl: 60 } }); return r.ok ? await r.json() : dflt; } catch { return dflt; }
+    };
+    const [names, cards] = await Promise.all([get('/play/players.json', null), get(`/jinlang/${OFFICIAL.season}/cards.json`, {})]);
+    this.cache = { at: names ? Date.now() : 0, names: names || [], cards: cards || {} };
+    return this.cache;
   }
 
   async load() {
@@ -86,7 +104,7 @@ export class Room {
     // One alarm: the game's next deadline, a disconnect check, the end of a long pause — or deleting
     // the room two days after the last change.
     const g = this.s.g, live = g && !g.result;
-    const times = [live && E.deadline(g), live && this.s.checkAt, live && g.paused && g.paused.at + MAX_PAUSE].filter(Boolean);
+    const times = [live && E.deadline(g), live && this.s.checkAt, live && g.paused && g.paused.at + MAX_PAUSE, this.s.deal && this.s.deal.end].filter(Boolean);
     await this.ctx.storage.setAlarm(times.length ? Math.min(...times) : Date.now() + 2 * 86400e3);
   }
 
@@ -116,6 +134,9 @@ export class Room {
 
   async alarm() {
     if (!(await this.load())) return;
+    if (this.s.status === 'dealing' && this.s.deal && Date.now() >= this.s.deal.end - 50) {
+      this.deal(Date.now()); await this.save(); this.broadcast(); return;
+    }
     const g = this.s.g;
     if (g && !g.result && (g.paused || this.s.checkAt)) {
       const was = JSON.stringify(g.paused);
@@ -178,6 +199,7 @@ export class Room {
     if (msg && msg.t === 'rtc') return this.relay(token, msg);
     if (msg && msg.t === 'ping') return;
     let err;
+    if (msg && (this.s.official || msg.t === 'official') && ['official', 'sit', 'start'].includes(msg.t)) await this.refresh();
     try { err = this.apply(token, msg || {}); } catch (e) { err = '出错了：' + ((e && e.message) || e); }
     if (err) return ws.send(JSON.stringify({ t: 'error', error: err }));
     await this.finish();
@@ -216,6 +238,27 @@ export class Room {
     for (const ws of this.ctx.getWebSockets(dest.token)) try { ws.send(data); } catch {}
   }
 
+  // Deal and start: 点将卡 first come first served, 更新卡 avoids last game's card.
+  deal(now) {
+    const s = this.s, wish = {}, avoid = {}, used = [];
+    const ch = s.deal ? Object.entries(s.deal.choice).sort((a, b) => a[1].at - b[1].at) : [];
+    const left = {};
+    for (const k of dealRoles(s.board)) left[k] = (BOARDS[s.board].deck || {})[k] || 0;
+    for (const [n, c] of ch) {
+      const name = s.seats[n - 1].name;
+      if (c.use === 'pick' && left[c.role] > 0) { left[c.role]--; wish[n] = c.role; used.push({ seat: +n, name, card: '点将卡', role: ROLES[c.role]?.name || c.role }); }
+      if (c.use === 'update') { avoid[n] = s.lastRole[name]; used.push({ seat: +n, name, card: '更新卡' }); }
+    }
+    if (s.official && s.qinding && s.qinding.game === s.game) used.push({ seat: s.qinding.seat, name: s.qinding.name, card: '钦定卡', board: BOARDS[s.board]?.name || s.board });
+    s.g = E.create(s.board, s.seats.map((x) => x.name), { extraUsed: s.extraUsed, wish, avoid, ...(this.env.GAME_FAST === '1' ? FAST : {}) }, seed());
+    s.g.startedAt = now;
+    s.g.cards = used;
+    E.start(s.g, now);
+    s.status = 'playing';
+    s.deal = null;
+    s.aborted = false;
+  }
+
   // A game that has just ended: keep the result and send the record to the archive once.
   async finish() {
     const s = this.s, g = s.g;
@@ -223,6 +266,7 @@ export class Room {
     s.status = 'over';
     for (const [k, v] of Object.entries(g.extraUsed || {})) if (v) s.extraUsed[k] = true;
     s.results.push({ game: s.game, board: s.board, winner: g.result.winner });
+    if (!s.aborted) { s.lastRole = s.lastRole || {}; for (const n of g.seats) s.lastRole[g.names[n]] = g.roles[n]; }
     if (s.aborted || !this.env.ARCHIVE) return;
     try {
       await this.env.ARCHIVE.get(this.env.ARCHIVE.idFromName('main')).fetch('https://archive/add', { method: 'POST', body: JSON.stringify(record(s)) });
@@ -245,6 +289,7 @@ export class Room {
         if (!name) return '请填写名字';
         if (seat.token && seat.token !== token) return `${seat.seat} 号已经有人了`;
         if (s.status === 'playing' && (seat.name !== name || mine)) return '游戏进行中，只能用原来的名字回到原来的座位';
+        if (s.official && s.status !== 'playing' && this.cache?.names?.length && !this.cache.names.includes(name)) return '正式比赛须用社员名单里的真名（输入框会提示）；名单里没有的话请联系管理员添加';
         if (mine && mine !== seat) { mine.token = null; mine.name = ''; }
         seat.token = token;
         seat.name = name;
@@ -252,14 +297,14 @@ export class Room {
       }
       case 'stand':
         if (!mine) return '你还没有入座';
-        if (s.status === 'playing') return '游戏进行中不能离座';
+        if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能离座';
         mine.token = null; mine.name = '';
         return;
       case 'kick': {
         const e = needOwner(); if (e) return e;
         const seat = seatOf(m.seat);
         if (!seat) return '没有这个座位';
-        if (s.status === 'playing') return '游戏进行中不能请离，可以用「换设备」';
+        if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能请离，可以用「换设备」';
         seat.token = null; seat.name = '';
         return;
       }
@@ -280,7 +325,7 @@ export class Room {
       }
       case 'board': {
         const e = needOwner(); if (e) return e;
-        if (s.status === 'playing') return '游戏进行中不能换版型';
+        if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能换版型';
         const id = clean(m.board, 20);
         if (!BOARDS[id]) return '没有这个版型';
         const n = sizeOf(id);
@@ -293,15 +338,54 @@ export class Room {
       }
       case 'start': {
         const e = needOwner(); if (e) return e;
-        if (s.status === 'playing') return '游戏已经开始了';
+        if (s.status === 'playing' || s.status === 'dealing') return '游戏已经开始了';
         const empty = s.seats.filter((x) => !x.token).map((x) => x.seat);
         if (empty.length) return `还有空位：${empty.join('、')} 号`;
         if (s.status === 'over') s.game += 1;
-        s.g = E.create(s.board, s.seats.map((x) => x.name), { extraUsed: s.extraUsed, ...(this.env.GAME_FAST === '1' ? FAST : {}) }, seed());
-        s.g.startedAt = now;
-        E.start(s.g, now);
-        s.status = 'playing';
-        s.aborted = false;
+        if (s.official) {
+          const bad = s.seats.filter((x) => this.cache?.names?.length && !this.cache.names.includes(x.name));
+          if (bad.length) return `正式比赛须用社员名单里的真名：${bad.map((x) => x.seat + ' 号「' + x.name + '」').join('、')}不在名单里`;
+          // 更新卡 / 点将卡 holders get a secret window before the cards are dealt (赛制 三)
+          const offers = {};
+          for (const x of s.seats) {
+            const h = this.cache?.cards?.[x.name] || {};
+            const o = { update: !!h['更新卡'] && !!(s.lastRole || {})[x.name], pick: !!h['点将卡'] };
+            if (o.update || o.pick) offers[x.seat] = o;
+          }
+          if (Object.keys(offers).length) { s.status = 'dealing'; s.deal = { end: now + DEAL_MS, offers, choice: {} }; return; }
+        }
+        this.deal(now);
+        return;
+      }
+      case 'card': {
+        if (!mine) return '你没有入座';
+        if (s.status !== 'dealing' || !s.deal) return '现在不是用卡的时候';
+        const o = s.deal.offers[mine.seat];
+        if (!o) return '你没有可用的卡';
+        if (s.deal.choice[mine.seat]) return '你已经选过了';
+        const use = m.use;
+        if (use === 'update' && !o.update) return '你没有更新卡';
+        if (use === 'pick' && (!o.pick || !dealRoles(s.board).includes(m.role))) return '请选择本版型里的一个角色';
+        s.deal.choice[mine.seat] = { use: ['update', 'pick'].includes(use) ? use : 'none', role: use === 'pick' ? m.role : null, at: now };
+        if (Object.keys(s.deal.offers).every((n) => s.deal.choice[n])) this.deal(now);
+        return;
+      }
+      case 'official': {
+        const e = needOwner(); if (e) return e;
+        if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能更改';
+        if (!m.on) { s.official = null; return; }
+        if (!this.cache?.names?.length) return '暂时取不到社员名单，请稍后再试';
+        const bad = s.seats.filter((x) => x.name && !this.cache.names.includes(x.name));
+        if (bad.length) return `正式比赛须用社员名单里的真名：${bad.map((x) => x.seat + ' 号「' + x.name + '」').join('、')}不在名单里，请先离座重新入座`;
+        s.official = { ...OFFICIAL, referee: clean(m.referee, 20) };
+        return;
+      }
+      case 'qinding': { // 钦定卡: one per 比赛日 (room); the holder names the 版型 of the next game, the 房主 sets it
+        if (!mine) return '你没有入座';
+        if (!s.official) return '只有正式比赛用卡';
+        if (s.status === 'playing' || s.status === 'dealing') return '开局前才能用钦定卡';
+        if (s.qinding) return `本比赛日的钦定卡已经由 ${s.qinding.name} 用过`;
+        s.qinding = { seat: mine.seat, name: mine.name, game: s.status === 'over' ? s.game + 1 : s.game };
         return;
       }
       case 'act': {
@@ -329,6 +413,7 @@ export class Room {
       }
       case 'abort': {
         const e = needOwner(); if (e) return e;
+        if (s.status === 'dealing') { s.status = 'lobby'; s.deal = null; s.g = null; return; }
         if (s.status !== 'playing') return '没有进行中的游戏';
         s.aborted = true;
         E.endGame(s.g, '中止', '房主中止了本局');
@@ -354,6 +439,9 @@ export class Room {
     const room = {
       code: s.code, game: s.game, status: s.status, board: s.board, boardName: BOARDS[s.board]?.name || s.board,
       owner: owners ? owners.seat : null, results: s.results.slice(-10),
+      official: s.official ? { name: s.official.name, referee: s.official.referee || '' } : null,
+      qinding: s.qinding ? { seat: s.qinding.seat, name: s.qinding.name, now: s.qinding.game === s.game && s.status !== 'over' } : null,
+      deal: s.status === 'dealing' && s.deal ? { end: s.deal.end } : null,
       seats: s.seats.map((x) => ({ seat: x.seat, name: x.name, taken: !!x.token, online: !!x.token && this.ctx.getWebSockets(x.token).length > 0 })),
     };
     let game = null, me = null;
@@ -362,9 +450,17 @@ export class Room {
       game = v.pub;
       me = mine ? v.me : null;
     }
-    return { t: 'state', room, game, you: { seat: mine ? mine.seat : null, isOwner: token === s.owner, me }, now: Date.now() };
+    let deal = null;
+    if (mine && s.status === 'dealing' && s.deal && s.deal.offers[mine.seat]) {
+      const o = s.deal.offers[mine.seat];
+      deal = { ...o, chosen: !!s.deal.choice[mine.seat], roles: o.pick ? dealRoles(s.board).map((k) => ({ key: k, name: ROLES[k]?.name || k })) : [], last: o.update ? ROLES[s.lastRole[mine.name]]?.name : null };
+    }
+    return { t: 'state', room, game, you: { seat: mine ? mine.seat : null, isOwner: token === s.owner, me, deal }, now: Date.now() };
   }
 }
+
+// roles a 点将卡 may name: the cards in this board's deck
+const dealRoles = (id) => Object.keys((BOARDS[id] && BOARDS[id].deck) || {}).filter((k) => ROLES[k]);
 
 // ---- the record of a finished game, in the shape of _data/games/<season>/*.yml
 const SHORT = { 普通村民: '平民', 普通狼人: '狼人' };
@@ -382,6 +478,19 @@ export function record(s) {
     votes: g.votes.map((v) => ({ label: v.label, cast: Object.fromEntries(g.seats.map((n) => [n, v.cast[n] === undefined ? '-' : v.cast[n] || '弃票'])) })),
     recap: lines.join('\n'),
     finished: Date.now(),
+    ...(s.official ? officialPart(s, g) : {}),
+  };
+}
+
+// 正式比赛: the season, the medals the record proves, and what the 裁判长 / review still has to settle
+function officialPart(s, g) {
+  const m = medals(g);
+  const review = [...m.review];
+  for (const n of g.seats) for (const r of m.players[n].review) review.push(`${n} 号 ${g.names[n]}（${g.shown[n] || g.roles[n]}）：${r}`);
+  return {
+    official: true, season: s.official.season, referee: s.official.referee || '',
+    medals: Object.fromEntries(g.seats.map((n) => [n, m.players[n].medals])),
+    cards: g.cards || [], review,
   };
 }
 

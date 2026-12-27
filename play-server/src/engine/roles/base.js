@@ -16,7 +16,7 @@ export function boomAct(g, n, opts = {}) {
       if (targets.length && !forms[0].cands.includes(targets[0])) return '不能选择这名玩家';
       if (!opts.any && !F(g, n).boomAny && lastWolf(g, n)) return concede(g, n);
       doBoom(g, n, (follow) => {
-        if (opts.take && targets[0]) { say(g, `${n} 号带走了 ${targets[0]} 号`); die(g, targets[0], { cause: R(g, n).name, out: follow, quiet: true }); }
+        if (opts.take && targets[0]) { say(g, `${n} 号带走了 ${targets[0]} 号`); die(g, targets[0], { cause: R(g, n).name, actor: n, by: R(g, n).name, out: follow, quiet: true }); }
         opts.after?.(g, n, follow);
       });
     },
@@ -47,7 +47,7 @@ export function shoot(name, { flipCard = true, again } = {}) {
       let hit = true;
       for (const r of hook(g, 'shotAt', n, t, st)) if (r === 'void') hit = false;
       if (F(g, n).shotVoid) { hit = false; F(g, n).shotVoid = false; }
-      if (hit) die(g, t, { cause: 'shoot', night: st.night, lastWords: lw, quiet: true, out: follow });
+      if (hit) die(g, t, { cause: 'shoot', actor: n, by: R(g, n).name, night: st.night, lastWords: lw, quiet: true, out: follow });
       else say(g, `${t} 号没有死亡`);
       if (hit) again?.(g, n, t, follow, st);
       front(g, ...arrange(follow));

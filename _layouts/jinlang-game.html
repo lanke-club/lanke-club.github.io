@@ -6,8 +6,15 @@ layout: page
 <p class="lk-jl-meta"><a href="../">← 赛况列表</a> · <a href="../../">天梯榜</a></p>
 <p>日期：{{ g.date | date: "%Y-%m-%d" }}<br>
 板子：{% if g.board_url %}<a href="{{ g.board_url }}">{{ g.board }}</a>{% else %}{{ g.board }}{% endif %}{% if g.third_party %}（含第三方，积分翻倍、不计勋章）{% endif %}<br>
-上帝（主裁）：{{ g.host }}{% if g.host_note %}（{{ g.host_note }}）{% endif %}<br>
-胜方：<strong>{{ g.result }}</strong></p>
+{% if g.source %}上帝：网站自动上帝{% if g.referee != '' %} · 裁判长：{{ g.referee }}{% endif %}{% else %}上帝（主裁）：{{ g.host }}{% if g.host_note %}（{{ g.host_note }}）{% endif %}{% endif %}<br>
+胜方：<strong>{{ g.result }}</strong>{% if g.source and g.why %}（{{ g.why }}）{% endif %}</p>
+{%- if g.review and g.review.size > 0 %}
+<div class="lk-jl-review"><p><strong>待核对</strong>（网站自动记录的正式比赛：以下事项由裁判长或赛后核对录像后补录，核对前积分不含这些项目）</p>
+<ul>{% for r in g.review %}<li>{{ r }}</li>{% endfor %}</ul></div>
+{%- endif %}
+{%- if g.cards and g.cards.size > 0 %}
+<p>卡片：{% for c in g.cards %}{{ c.seat }} 号 {{ c.name }} 使用{{ c.card }}{% if c.role %}（{{ c.role }}）{% endif %}{% if c.board %}（指定版型：{{ c.board }}）{% endif %}{% unless forloop.last %}；{% endunless %}{% endfor %}</p>
+{%- endif %}
 <div class="lk-jl-scroll">
 <table class="lk-jl-table">
 <thead><tr><th>号</th><th>玩家</th><th>身份</th><th>胜负</th><th>奖励</th><th>勋章</th><th>成就</th><th>积分</th></tr></thead>
@@ -18,7 +25,7 @@ layout: page
 </tbody>
 </table>
 </div>
-{%- if g.votes %}
+{%- if g.votes and g.votes.size > 0 %}
 <h3>票型</h3>
 <div class="lk-jl-scroll">
 <table class="lk-jl-table lk-jl-votes">

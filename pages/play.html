@@ -49,12 +49,16 @@ permalink: /play/
 <datalist id="lk-p-names"></datalist>
 </div>
 
+<div id="lk-p-official" class="lk-p-card" hidden></div>
+
 <div id="lk-p-seats" class="lk-p-seats"></div>
 
 <div id="lk-p-owner" class="lk-p-card" hidden>
 <h3>房主</h3>
 <div id="lk-p-owner-lobby">
 <p>版型：<select id="lk-p-board2" class="lk-p-input"></select></p>
+<p><label><input type="checkbox" id="lk-p-off"> 正式比赛（第九届金狼杯）</label> 裁判长：<input id="lk-p-referee" class="lk-p-input" maxlength="20" list="lk-p-names" placeholder="可不填" style="width:8em"><br>
+<span class="lk-p-note">正式比赛须用社员名单里的真名入座；对局结束后自动写进赛季赛况和天梯（发言相关的功勋、本场最佳、鼓励奖赛后补录）。持有更新卡、点将卡的玩家开局前有 30 秒秘密用卡。</span></p>
 <p><button id="lk-p-start" class="lk-p-btn">开始游戏</button> <span class="lk-p-note">所有座位坐满后才能开始。座位上的「请离」清空座位，「设为房主」把房主交给别人。</span></p>
 </div>
 <div id="lk-p-owner-game">
@@ -148,6 +152,7 @@ permalink: /play/
   }
 
   // ---------------- room ----------------
+  var roster = null;
   var ws, state, retry = 0, peek = false, skew = 0, picks = {}, lastStage = null;
   function room() {
     $('room').hidden = false;
@@ -159,6 +164,7 @@ permalink: /play/
     };
     $('name').value = localStorage.getItem('lk-play-name') || '';
     get('/play/players.json').then(function (names) {
+      roster = names;
       $('names').innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
     });
     get('/play/roles.json').then(function (r) { roleCards = r; if (state) render(); });
@@ -166,6 +172,8 @@ permalink: /play/
     $('board2').onchange = function () { send({ t: 'board', board: $('board2').value }); };
     $('peek').onclick = function () { peek = !peek; render(); };
     $('start').onclick = function () { send({ t: 'start' }); };
+    $('off').onchange = function () { send({ t: 'official', on: $('off').checked, referee: $('referee').value.trim() }); };
+    $('referee').onchange = function () { if ($('off').checked) send({ t: 'official', on: true, referee: $('referee').value.trim() }); };
     $('abort').onclick = function () { if (confirmTwice(this)) send({ t: 'abort' }); };
     $('again').onclick = function () { send({ t: 'again' }); };
     setInterval(tick, 250);
@@ -301,11 +309,38 @@ permalink: /play/
     });
   }
 
+  // 正式比赛: 发牌前的更新卡/点将卡窗口, 钦定卡
+  function renderOfficial(R, Y) {
+    var box = $('official'), h = '';
+    if (R.official) {
+      if (R.status === 'dealing' && R.deal) {
+        h += '<p>🃏 <strong>发牌前：持有更新卡、点将卡的玩家可以秘密用卡</strong>' + timer(R.deal.end) + '</p>';
+        var D = Y.deal;
+        if (D && D.chosen) h += '<p class="lk-p-note">你已经选好了，等待发牌。</p>';
+        else if (D) {
+          if (D.update) h += '<p><button class="lk-p-btn" data-card="update">使用更新卡</button> <span class="lk-p-note">这局拿到的身份不会和上一局（' + esc(D.last || '') + '）相同</span></p>';
+          if (D.pick) h += '<p>点将卡：<select id="lk-p-pickrole" class="lk-p-input">' + D.roles.map(function (r) { return '<option value="' + esc(r.key) + '">' + esc(r.name) + '</option>'; }).join('') +
+            '</select> <button class="lk-p-btn" data-card="pick">使用点将卡</button> <span class="lk-p-note">先到先得；这张牌已被别人点走则不扣卡</span></p>';
+          h += '<p><button class="lk-p-btn lk-p-light" data-card="none">不用卡</button></p>';
+        } else h += '<p class="lk-p-note">请稍候。</p>';
+      } else if (R.status !== 'playing') {
+        if (R.qinding) h += '<p>钦定卡：' + nm(R.qinding.seat) + ' 已使用' + (R.qinding.now ? '，由该玩家指定本局版型，房主照此选择' : '') + '</p>';
+        else if (Y.seat) h += '<p><button class="lk-p-btn lk-p-light" id="lk-p-qd">使用钦定卡</button> <span class="lk-p-note">本比赛日首位接龙且确认参加的玩家持有；用后由你指定下一局版型，每个比赛日一张。</span></p>';
+      }
+    }
+    box.hidden = !h;
+    box.innerHTML = h;
+    Array.from(box.querySelectorAll('[data-card]')).forEach(function (b) {
+      b.onclick = function () { send({ t: 'card', use: b.dataset.card, role: b.dataset.card === 'pick' ? $('pickrole').value : undefined }); };
+    });
+    if ($('qd')) $('qd').onclick = function () { if (confirmTwice(this)) send({ t: 'qinding' }); };
+  }
+
   function render() {
     var R = state.room, G = state.game, Y = state.you, me = Y.me;
     var b = byId[R.board];
-    var stats = { lobby: '等待入座', playing: '游戏进行中', over: '本局结束' };
-    $('gameline').innerHTML = '第 ' + R.game + ' 局 · <strong>' + esc(R.boardName) + '</strong>（' + R.seats.length + ' 人）· ' + stats[R.status] +
+    var stats = { lobby: '等待入座', playing: '游戏进行中', over: '本局结束', dealing: '发牌前用卡' };
+    $('gameline').innerHTML = (R.official ? '<span class="lk-p-badge">正式比赛 · ' + esc(R.official.name) + '</span> ' : '') + '第 ' + R.game + ' 局 · <strong>' + esc(R.boardName) + '</strong>（' + R.seats.length + ' 人）· ' + stats[R.status] +
       (b ? ' · <a href="' + esc((b.page || '/') + '#' + b.id) + '" target="_blank">版型说明</a>' : '');
     $('lineup').innerHTML = lineup(b);
 
@@ -350,7 +385,8 @@ permalink: /play/
     renderActs(me && R.status === 'playing' ? me.prompts || [] : []);
     Call.update(me && R.status === 'playing' ? me.call || [] : []);
 
-    $('sitbox').hidden = !!Y.seat || R.status === 'playing';
+    $('sitbox').hidden = !!Y.seat || R.status === 'playing' || R.status === 'dealing';
+    renderOfficial(R, Y);
 
     // seats
     var stage = G && R.status === 'playing' && G.stage || {};
@@ -383,6 +419,7 @@ permalink: /play/
         if (d.sit) {
           var name = R.status === 'playing' ? R.seats[d.sit - 1].name : $('name').value.trim();
           if (!name) { showError('请先填写名字'); $('name').focus(); return; }
+          if (R.official && R.status !== 'playing' && roster && roster.indexOf(name) < 0) { showError('正式比赛须用社员名单里的真名（输入框会提示）'); $('name').focus(); return; }
           if (R.status !== 'playing') localStorage.setItem('lk-play-name', name);
           send({ t: 'sit', seat: +d.sit, name: name });
         } else if (d.stand) send({ t: 'stand' });
@@ -395,8 +432,10 @@ permalink: /play/
     // 房主: set up and start, nothing else
     $('owner').hidden = !Y.isOwner;
     if (Y.isOwner) {
-      $('owner-lobby').hidden = R.status === 'playing';
-      $('owner-game').hidden = R.status !== 'playing';
+      $('owner-lobby').hidden = R.status === 'playing' || R.status === 'dealing';
+      $('owner-game').hidden = R.status !== 'playing' && R.status !== 'dealing';
+      if (document.activeElement !== $('off')) $('off').checked = !!R.official;
+      if (R.official && document.activeElement !== $('referee')) $('referee').value = R.official.referee || '';
       $('owner-over').hidden = R.status !== 'over';
       $('start').hidden = R.status !== 'lobby';
       if (boards.length && document.activeElement !== $('board2')) $('board2').value = R.board;

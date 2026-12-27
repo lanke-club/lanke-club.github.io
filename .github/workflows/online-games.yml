@@ -1,5 +1,5 @@
 # Every half hour: fetch games the website 上帝 finished (play.lanke.fun archive) into
-# _data/games/online/, commit them, and rebuild the site so /play/games/ shows them.
+# _data/games/online/ (正式比赛 into _data/games/<season>/), commit them, and rebuild the site so /play/games/ shows them.
 # Needs the repo secret ARCHIVE_KEY (same value as the worker's secret of that name).
 name: Online games
 
@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add _data/games/online
+          git add _data/games
           if git diff --cached --quiet; then echo "no new games"; exit 0; fi
           git -c user.name="lanke-bot" -c user.email="actions@users.noreply.github.com" commit -m "online games: $(git diff --cached --name-only | wc -l) new"
           git push

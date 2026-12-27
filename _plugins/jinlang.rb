@@ -34,7 +34,10 @@ module Lanke
         known = Array(players['names'])
         seasons.each do |key, cfg|
           games = (games_by_season[key] || {}).values.sort_by { |g| g['order'].to_i }
-          next if games.empty?
+          if games.empty? # still publish the (empty) card list, for the room server
+            site.pages << GenPage.new(site, "jinlang/#{key}", nil, { 'layout' => nil }, 'cards.json', '{}')
+            next
+          end
           build_season(site, key, cfg, games, aliases, known)
         end
       end
@@ -47,11 +50,13 @@ module Lanke
         cat_medals = Hash.new { |h, k| h[k] = [] }
         tier_pts = cfg.dig('points', 'medal_tiers') || {}
         medal_pts = {}
+        medal_tier = {}
         (cfg['medals'] || {}).each do |cat, list|
           list.each do |m|
             medal_cat[m['name']] = cat
             cat_medals[cat] << m['name']
             medal_pts[m['name']] = tier_pts[m['tier']].to_i
+            medal_tier[m['name']] = m['tier']
           end
         end
 
@@ -68,6 +73,10 @@ module Lanke
         totals = {}
         unknown = []
         svc = Hash.new { |h, k| h[k] = { 'name' => k, 'played' => 0, 'hosted' => 0 } }
+        # 卡片 (赛制 三): 更新卡 for 一次本场最佳或两次鼓励奖, 点将卡 for a 紫金 medal; at most one of each
+        # (不可以累积); a game's `cards:` list uses them up before that game's awards count.
+        cards = Hash.new { |h, k| h[k] = { '更新卡' => false, '点将卡' => false } }
+        svp_n = Hash.new(0)
 
         games.each do |g|
           third = g['third_party'] == true
@@ -80,6 +89,10 @@ module Lanke
           end
           g['mvps'] = []
           g['svps'] = []
+          Array(g['cards']).each do |c|
+            n = aliases[c['name']] || c['name']
+            cards[n][c['card']] = false if %w[更新卡 点将卡].include?(c['card'])
+          end
           Array(g['players']).each do |pl|
             name = aliases[pl['name']] || pl['name']
             pl['name'] = name
@@ -125,6 +138,12 @@ module Lanke
             pts += ach_pts * ach.size
             pl['points'] = pts
             pl['achievements'] = ach.map { |a, why| { 'name' => a, 'why' => why } }
+            cards[name]['更新卡'] = true if award == 'MVP'
+            if award == 'SVP'
+              svp_n[name] += 1
+              cards[name]['更新卡'] = true if svp_n[name].even?
+            end
+            cards[name]['点将卡'] = true if medals.any? { |m| medal_tier[m] == '紫金' } && pts_cfg['medals'] != false
             g['mvps'] << pl if award == 'MVP'
             g['svps'] << pl if award == 'SVP'
 
@@ -194,6 +213,8 @@ module Lanke
           end
         )
         site.pages << GenPage.new(site, base, nil, { 'layout' => nil }, 'ladder.json', json)
+        held = cards.select { |_, c| c.values.any? }.sort.to_h
+        site.pages << GenPage.new(site, base, nil, { 'layout' => nil }, 'cards.json', JSON.pretty_generate(held))
       end
     end
   end

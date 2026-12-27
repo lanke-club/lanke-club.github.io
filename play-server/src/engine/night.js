@@ -145,7 +145,7 @@ export function resolve(g) {
     for (const k of ks) {
       if (k.kind === 'knife' && (!knifeHits || k !== knives[0])) continue;
       if (shielded(g, t, k)) continue;
-      out.push({ seat: t, cause: k.kind, by: k.by, noSkill: k.noSkill, why: k.why });
+      out.push({ seat: t, cause: k.kind, by: k.by, actor: k.actor, noSkill: k.noSkill, why: k.why });
       break;
     }
   }
