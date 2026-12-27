@@ -331,6 +331,7 @@ export function canPaidao(g, n) {
 // 白天有人被放逐之前拍刀：刀数 = 存活狼人数 − 1；其他时候 = 存活狼人数
 function paidaoKnives(g) {
   const wolves = living(g).filter((x) => g.camp[x] === '狼').length;
+  const side = (alive) => alive.some((x) => g.kind[x] === '神') && alive.some((x) => g.kind[x] === '民');
   return g.phase === 'night' || g.votes.some((v) => v.day === g.day && v.exiled) ? wolves : wolves - 1;
 }
 // 拍刀: wolves reveal, talk openly, then name the targets. Called from a day act or from the wolves' night step.
@@ -351,14 +352,28 @@ function paidaoEnter(g, st) {
   say(g, `狼人公开讨论 ${g.cfg.paidao} 秒，然后报出 ${st.k} 次刀杀的对象和顺序`);
   return true;
 }
+// 法典 第四十五条: good wins if ANY way the living goods' skills can play out leaves 屠边 undone.
+// Modelled skills (worst case for the wolves): 猎人 shoots a wolf when knifed; 女巫 may poison a wolf
+// and may save one knifed player other than herself. Any other live skill → assume it can stop the wolves.
 function paidaoJudge(g, st, targets) {
   say(g, `狼人刀法：${targets.map((t) => t + ' 号').join(' → ')}`);
-  const left = living(g).filter((x) => !targets.includes(x));
-  const gods = left.filter((x) => g.camp[x] === '好' && g.kind[x] === '神').length;
-  const folk = left.filter((x) => g.camp[x] === '好' && g.kind[x] === '民').length;
-  if (gods && folk) return endGame(g, '好人阵营', '拍刀未能屠边');
-  const live = living(g).filter((x) => g.camp[x] === '好' && !inert(g, x));
-  if (live.length) return endGame(g, '好人阵营', `拍刀失败：${live.map((x) => `${x} 号（${g.shown[x]}）`).join('、')}仍可能发动技能`);
+  const fail = (why) => endGame(g, '好人阵营', why);
+  const goods = living(g).filter((x) => g.camp[x] === '好');
+  const wolves = living(g).filter((x) => g.camp[x] === '狼').length;
+  const side = (alive) => alive.some((x) => g.kind[x] === '神') && alive.some((x) => g.kind[x] === '民');
+  if (side(goods.filter((x) => !targets.includes(x)))) return fail('拍刀未能屠边');
+  const unknown = goods.filter((x) => !inert(g, x) && g.roles[x] !== '女巫' && !(R(g, x).deathSkill === 'hunter' && !F(g, x).gunBan));
+  if (unknown.length) return fail(`拍刀失败：${unknown.map((x) => `${x} 号（${g.shown[x]}）`).join('、')}仍可能发动技能`);
+  const witches = goods.filter((x) => g.roles[x] === '女巫' && !inert(g, x));
+  const saves = [null];
+  for (const w of witches) if (!F(g, w).antidoteUsed) for (const t of targets) if (t !== w && g.camp[t] === '好') saves.push([w, t]);
+  for (const sv of saves) {
+    const alive = goods.filter((x) => !targets.includes(x) || (sv && sv[1] === x));
+    if (side(alive)) return fail(sv ? `拍刀失败：${sv[0]} 号（女巫）可以用解药救 ${sv[1]} 号，狼人无法屠边` : '拍刀未能屠边');
+    const shots = goods.filter((x) => targets.includes(x) && !alive.includes(x) && R(g, x).deathSkill === 'hunter' && !F(g, x).gunBan && !inert(g, x)).length;
+    const poison = witches.filter((w) => !F(g, w).poisonUsed).length;
+    if (shots + poison >= wolves) return fail(`拍刀失败：好人技能最多可以带走 ${shots + poison} 名狼人，狼人会全部出局`);
+  }
   for (const t of targets) { g.alive[t] = false; g.deaths.push({ seat: t, cause: 'paidao', label: `第 ${g.day} 天`, phase: 'day' }); }
   endGame(g, '狼人阵营', '拍刀成功');
 }
