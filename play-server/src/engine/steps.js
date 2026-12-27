@@ -87,7 +87,9 @@ export function knowsAdd(g, n, seat, label) { (F(g, n).knows = F(g, n).knows || 
 
 export const knifeable = (g) => living(g).filter((n) => !R(g, n).leader && !F(g, n).leader);
 
-// The wolves choose together: every one of them must pick the same target (or 空刀), else no kill.
+// 上帝工作事项: 非第三方版型一人报出刀法即可 (the latest pick by any wolf counts);
+// 第三方版型所有狼人必须报出相同刀法, else 空刀.
+export const thirdBoard = (g) => (g.mem.third ??= g.seats.some((n) => g.camp[n] === '三'));
 // o = {id, who(g), cands(g), title, note(g) → text, onKnife(g, t), noMeet}
 export function wolves(o = {}) {
   const id = o.id || 'wolves';
@@ -111,7 +113,7 @@ export function wolves(o = {}) {
       if (note) lines.push(note);
       if (stop(g)) { lines.push(stop(g)); return { text: lines.join('\n'), forms: [] }; }
       for (const x of t) lines.push(`${x} 号：${picks[x] === undefined ? '还没选' : picks[x] ? '刀 ' + picks[x] + ' 号' : '空刀'}`);
-      lines.push('所有人选同一个目标才算数，时间到还没统一就是空刀');
+      lines.push(thirdBoard(g) ? '第三方版型：所有人选同一个目标才算数，时间到还没统一就是空刀' : '任何一名狼人选定即可，以最后一次选择为准；时间到还没人选就是空刀');
       const cands = o.cands ? o.cands(g) : knifeable(g);
       return { text: lines.join('\n'), forms: [{ id: 'kill', label: '刀', ...T(cands) }, { id: 'none', label: '空刀' }], mine: picks[n] };
     },
@@ -121,6 +123,7 @@ export function wolves(o = {}) {
       const err = check([{ id: 'kill', ...T(cands) }, { id: 'none' }], form, targets);
       if (err) return err;
       mark(g, id, n, form === 'none' ? 0 : targets[0]);
+      (g.nd.wlast = g.nd.wlast || {})[id] = form === 'none' ? 0 : targets[0];
     },
     done(g) {
       if (stop(g)) return true;
@@ -132,6 +135,7 @@ export function wolves(o = {}) {
       const t = team(g), p = g.nd.did[id] || {};
       let k = 0;
       if (t.length && !stop(g) && t.every((x) => p[x] !== undefined && p[x] === p[t[0]])) k = p[t[0]] | 0;
+      else if (t.length && !stop(g) && !thirdBoard(g)) k = g.nd.wlast?.[id] | 0; // 一人报出刀法即可
       if (id === 'wolves' || o.main) g.nd.knife = k;
       secret(g, k ? `狼人（${seatList(t)}）刀 ${k} 号` : `狼人（${seatList(t) || '无'}）空刀`);
       if (k) kill(g, aim(g, 0, k, 'wolf', { skill: '刀杀' }), 'knife', 'wolf', { team: id === 'wolves' || o.main });

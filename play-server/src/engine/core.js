@@ -17,9 +17,9 @@ import { BOARDS } from '../boards/index.js';
 import * as Night from './night.js';
 
 export const DEFAULTS = {
-  speech: 120, campaign: 90, pk: 90, lastWords: 60, extra: 60, // 发言 / 警上发言 / PK 发言 / 遗言 / 加时卡
-  sign: 12, withdraw: 10, vote: 15, order: 15, guipiao: 20, skill: 15, badge: 15, window: 15,
-  roundMin: 15, roundMax: 45, wolfMax: 90, jitter: 6,
+  speech: 120, campaign: 90, pk: 90, lastWords: 180, extra: 60, // 发言 / 警上发言 / PK 发言 / 遗言 / 加时卡 (上帝工作事项: 发言2分钟, 遗言3分钟)
+  sign: 12, withdraw: 10, vote: 15, order: 15, guipiao: 20, skill: 30, badge: 15, window: 15, // skill: 开枪等死后技能 30 秒思考
+  roundMin: 15, roundMax: 45, wolfFirst: 120, wolfMax: 90, jitter: 6, // 狼人: 第一夜 2 分钟, 之后 1 分 30 秒
 };
 
 // ---------------------------------------------------------------- helpers (used by roles and boards)
@@ -38,7 +38,7 @@ export function tell(g, n, text) {
   secret(g, `→ ${n} 号：${text}`);
 }
 // death causes and kill kinds in words, for the log
-const CAUSE = { knife: '刀杀', wolf: '狼人', poison: '毒杀', kill: '技能击杀', boom: '自爆', exile: '放逐', shoot: '枪杀' };
+const CAUSE = { knife: '刀杀', wolf: '狼人', poison: '毒杀', kill: '技能击杀', boom: '自爆', exile: '放逐', shoot: '枪杀', concede: '交牌' };
 export const causeText = (c) => CAUSE[c] || c || '';
 export const say = (g, text) => { g.log.push({ k: (g.k2 = (g.k2 || 0) + 1), day: g.day, night: g.night, phase: g.phase, text }); };
 export const secret = (g, text) => { g.secret.push({ k: (g.k2 = (g.k2 || 0) + 1), day: g.day, night: g.night, phase: g.phase, text }); };
@@ -277,6 +277,7 @@ export function checkWin(g) {
 }
 export function endGame(g, winner, why = '') {
   if (g.result) return;
+  why = why || g.whyNext || '';
   g.result = { winner, why, day: g.day, night: g.night };
   say(g, `游戏结束：${winner}${winner === '和局' || winner === '中止' ? '' : '胜利'}${why ? '（' + why + '）' : ''}`);
   g.queue = [];
@@ -293,6 +294,7 @@ function signDone(g) {
   g.campaign = { cands, out: [], pk: false };
   say(g, `上警：${seatList(cands)}`);
   const order = rotate(cands, pick(g, cands), rand(g, 2) ? 1 : -1);
+  g.campaign.order = order;
   front(g, { type: 'speech', kind: 'campaign', order }, { type: 'withdraw' });
   next(g);
 }
@@ -372,7 +374,9 @@ function verdict(g, rec) {
     else if (leaders.length > 1 && !c.pk) {
       c.pk = true; c.tied = leaders; c.cands = leaders.slice(); c.out = [];
       say(g, `${seatList(leaders)}平票，进行警上 PK`);
-      front(g, { type: 'speech', kind: 'campaign', order: leaders.slice() }, { type: 'withdraw' });
+      // 上帝工作事项: PK 发言顺序与上一轮相反
+      const prev = (c.order || leaders).filter((x) => leaders.includes(x));
+      front(g, { type: 'speech', kind: 'campaign', order: prev.reverse() }, { type: 'withdraw' });
     } else { say(g, '本局没有警长'); g.campaign = null; }
     return;
   }
@@ -532,6 +536,19 @@ export function doBoom(g, n, extra) {
   const follow = [];
   die(g, n, { cause: 'boom', quiet: true, noSkill: true, out: follow, boom: true });
   if (!g.result) extra?.(follow);
+  if (g.result) return next(g);
+  endDayNow(g, n, follow);
+}
+
+// 交牌 (法典 第四十四条): the last wolf's 自爆 counts as 交牌 — good wins at once (or the board's own win check).
+export function concede(g, n) {
+  flip(g, n);
+  say(g, `${n} 号交牌，身份是${g.shown[n]}`);
+  F(g, n).conceded = g.day;
+  g.whyNext = `最后一狼 ${n} 号交牌`;
+  const follow = [];
+  die(g, n, { cause: 'concede', quiet: true, noSkill: true, out: follow, boom: true });
+  g.whyNext = '';
   if (g.result) return next(g);
   endDayNow(g, n, follow);
 }

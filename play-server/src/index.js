@@ -64,7 +64,7 @@ const clean = (s, n = 40) => String(s ?? '').replace(/[\u0000-\u001f<>]/g, '').t
 // players at the table: the deck, minus the cards left out (盗贼's two hidden cards)
 const sizeOf = (id) => (BOARDS[id] ? BOARDS[id].players || Object.values(BOARDS[id].deck).reduce((a, c) => a + c, 0) - (BOARDS[id].hidden || 0) : 0);
 // npm run dev:test: every timer a couple of seconds, for the end-to-end test
-const FAST = { speech: 2, campaign: 2, pk: 2, lastWords: 1, extra: 2, sign: 2, withdraw: 1, vote: 2, order: 1, guipiao: 1, skill: 2, badge: 1, window: 1, roundMin: 1, roundMax: 2, wolfMax: 3, jitter: 0 };
+const FAST = { speech: 2, campaign: 2, pk: 2, lastWords: 1, extra: 2, sign: 2, withdraw: 1, vote: 2, order: 1, guipiao: 1, skill: 2, badge: 1, window: 1, roundMin: 1, roundMax: 2, wolfFirst: 3, wolfMax: 3, jitter: 0 };
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
 
 export class Room {

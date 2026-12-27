@@ -1,6 +1,6 @@
 // Classic roles and the shared skills (猎枪, 狼枪, 自爆).
 
-import { F, R, B, living, lastWolf, boomWindow, doBoom, die, flip, say, tell, seatList, wolvesAlive, front, arrange, hook } from '../core.js';
+import { F, R, B, living, lastWolf, boomWindow, doBoom, concede, die, flip, say, tell, seatList, wolvesAlive, front, arrange, hook } from '../core.js';
 import { blocked } from '../night.js';
 import { T } from '../steps.js';
 
@@ -8,13 +8,13 @@ import { T } from '../steps.js';
 // opts.take: 白狼王 may take one living player with him. opts.any: may blow up even as the last wolf.
 export function boomAct(g, n, opts = {}) {
   if (!boomWindow(g) || !g.alive[n] || F(g, n).noBoom || F(g, n).lost === true && !opts.keep) return null;
-  if (!opts.any && !F(g, n).boomAny && lastWolf(g, n)) return null;
   const forms = [{ id: 'boom', label: opts.take ? '自爆（可以不带人）' : '自爆', danger: true, min: 0, max: opts.take ? 1 : 0, cands: opts.take ? living(g).filter((x) => x !== n) : [] }];
   return {
-    id: 'boom', title: '自爆', text: opts.take ? '自爆时可以选一名玩家立即带走' : '', forms,
+    id: 'boom', title: '自爆', text: (opts.take ? '自爆时可以选一名玩家立即带走。' : '') + (opts.any ? '' : '若你已是最后一名狼人，自爆视为交牌，好人立即获胜。'), forms,
     use(g, n, form, targets) {
       if (form !== 'boom') return '无效操作';
       if (targets.length && !forms[0].cands.includes(targets[0])) return '不能选择这名玩家';
+      if (!opts.any && !F(g, n).boomAny && lastWolf(g, n)) return concede(g, n);
       doBoom(g, n, (follow) => {
         if (opts.take && targets[0]) { say(g, `${n} 号带走了 ${targets[0]} 号`); die(g, targets[0], { cause: R(g, n).name, out: follow, quiet: true }); }
         opts.after?.(g, n, follow);

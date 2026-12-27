@@ -47,7 +47,7 @@ export function isDone(g, s) { return s.done ? s.done(g) : s.actors(g).every((n)
 export function deadline(g) {
   const st = g.stage, steps = current(g);
   if (!steps.length) return g.now;
-  const max = Math.max(...steps.map((s) => (s.max === 'wolf' ? g.cfg.wolfMax : s.max) || g.cfg.roundMax));
+  const max = Math.max(...steps.map((s) => (s.max === 'wolf' ? (g.night === 1 ? g.cfg.wolfFirst ?? g.cfg.wolfMax : g.cfg.wolfMax) : s.max) || g.cfg.roundMax));
   if (steps.every((s) => isDone(g, s))) return st.rs + (g.cfg.roundMin + st.jit) * 1000;
   return st.rs + max * 1000;
 }
