@@ -245,14 +245,15 @@ export class Room {
     const left = {};
     for (const k of dealRoles(s.board)) left[k] = (BOARDS[s.board].deck || {})[k] || 0;
     for (const [n, c] of ch) {
-      const name = s.seats[n - 1].name;
+      const name = realOf(s.seats[n - 1]);
       if (c.use === 'pick' && left[c.role] > 0) { left[c.role]--; wish[n] = c.role; used.push({ seat: +n, name, card: '点将卡', role: ROLES[c.role]?.name || c.role }); }
       if (c.use === 'update') { avoid[n] = s.lastRole[name]; used.push({ seat: +n, name, card: '更新卡' }); }
     }
-    if (s.official && s.qinding && s.qinding.game === s.game) used.push({ seat: s.qinding.seat, name: s.qinding.name, card: '钦定卡', board: BOARDS[s.board]?.name || s.board });
+    if (s.official && s.qinding && s.qinding.game === s.game) used.push({ seat: s.qinding.seat, name: s.qinding.real || s.qinding.name, card: '钦定卡', board: BOARDS[s.board]?.name || s.board });
     s.g = E.create(s.board, s.seats.map((x) => x.name), { extraUsed: s.extraUsed, wish, avoid, ...(this.env.GAME_FAST === '1' ? FAST : {}) }, seed());
     s.g.startedAt = now;
     s.g.cards = used;
+    s.g.real = Object.fromEntries(s.seats.map((x) => [x.seat, x.real || '']));
     E.start(s.g, now);
     s.status = 'playing';
     s.deal = null;
@@ -266,7 +267,7 @@ export class Room {
     s.status = 'over';
     for (const [k, v] of Object.entries(g.extraUsed || {})) if (v) s.extraUsed[k] = true;
     s.results.push({ game: s.game, board: s.board, winner: g.result.winner });
-    if (!s.aborted) { s.lastRole = s.lastRole || {}; for (const n of g.seats) s.lastRole[g.names[n]] = g.roles[n]; }
+    if (!s.aborted) { s.lastRole = s.lastRole || {}; for (const n of g.seats) s.lastRole[(g.real && g.real[n]) || g.names[n]] = g.roles[n]; }
     if (s.aborted || !this.env.ARCHIVE) return;
     try {
       await this.env.ARCHIVE.get(this.env.ARCHIVE.idFromName('main')).fetch('https://archive/add', { method: 'POST', body: JSON.stringify(record(s)) });
@@ -284,28 +285,37 @@ export class Room {
     switch (m.t) {
       case 'sit': {
         const seat = seatOf(m.seat);
-        const name = clean(m.name, 20);
+        const name = clean(m.name, 20), real = clean(m.real, 20);
         if (!seat) return '没有这个座位';
-        if (!name) return '请填写名字';
+        if (!name) return '请填写昵称';
         if (seat.token && seat.token !== token) return `${seat.seat} 号已经有人了`;
-        if (s.status === 'playing' && (seat.name !== name || mine)) return '游戏进行中，只能用原来的名字回到原来的座位';
-        if (s.official && s.status !== 'playing' && this.cache?.names?.length && !this.cache.names.includes(name)) return '正式比赛须用社员名单里的真名（输入框会提示）；名单里没有的话请联系管理员添加';
-        if (mine && mine !== seat) { mine.token = null; mine.name = ''; }
+        if (s.status === 'playing' || s.status === 'dealing') {
+          if (seat.name !== name || mine) return '游戏进行中，只能用原来的昵称回到原来的座位';
+          seat.token = token;
+          return;
+        }
+        const others = s.seats.filter((x) => x !== seat && x !== mine && x.name);
+        if (others.some((x) => x.name === name)) return `昵称「${name}」已经有人用了`;
+        if (real && others.some((x) => x.real === real)) return `真名「${real}」已经有人用了`;
+        if (s.official && !real) return '正式比赛须填写真名（用于计分）';
+        if (s.official && real && this.cache?.names?.length && !this.cache.names.includes(real)) return '正式比赛的真名须在社员名单里（输入框会提示）；名单里没有的话请联系管理员添加';
+        if (mine && mine !== seat) { mine.token = null; mine.name = ''; mine.real = ''; }
         seat.token = token;
         seat.name = name;
+        seat.real = real;
         return;
       }
       case 'stand':
         if (!mine) return '你还没有入座';
         if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能离座';
-        mine.token = null; mine.name = '';
+        mine.token = null; mine.name = ''; mine.real = '';
         return;
       case 'kick': {
         const e = needOwner(); if (e) return e;
         const seat = seatOf(m.seat);
         if (!seat) return '没有这个座位';
         if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能请离，可以用「换设备」';
-        seat.token = null; seat.name = '';
+        seat.token = null; seat.name = ''; seat.real = '';
         return;
       }
       case 'unbind': { // 换设备: the seat keeps its name; whoever sits there with that name next takes it
@@ -343,13 +353,13 @@ export class Room {
         if (empty.length) return `还有空位：${empty.join('、')} 号`;
         if (s.status === 'over') s.game += 1;
         if (s.official) {
-          const bad = s.seats.filter((x) => this.cache?.names?.length && !this.cache.names.includes(x.name));
-          if (bad.length) return `正式比赛须用社员名单里的真名：${bad.map((x) => x.seat + ' 号「' + x.name + '」').join('、')}不在名单里`;
+          const bad = s.seats.filter((x) => !x.real || (this.cache?.names?.length && !this.cache.names.includes(x.real)));
+          if (bad.length) return `正式比赛须填写社员名单里的真名：${bad.map((x) => x.seat + ' 号「' + x.name + '」').join('、')}没有有效的真名，请离座重新入座`;
           // 更新卡 / 点将卡 holders get a secret window before the cards are dealt (赛制 三)
           const offers = {};
           for (const x of s.seats) {
-            const h = this.cache?.cards?.[x.name] || {};
-            const o = { update: !!h['更新卡'] && !!(s.lastRole || {})[x.name], pick: !!h['点将卡'] };
+            const h = this.cache?.cards?.[x.real] || {};
+            const o = { update: !!h['更新卡'] && !!(s.lastRole || {})[x.real], pick: !!h['点将卡'] };
             if (o.update || o.pick) offers[x.seat] = o;
           }
           if (Object.keys(offers).length) { s.status = 'dealing'; s.deal = { end: now + DEAL_MS, offers, choice: {} }; return; }
@@ -375,8 +385,8 @@ export class Room {
         if (s.status === 'playing' || s.status === 'dealing') return '游戏进行中不能更改';
         if (!m.on) { s.official = null; return; }
         if (!this.cache?.names?.length) return '暂时取不到社员名单，请稍后再试';
-        const bad = s.seats.filter((x) => x.name && !this.cache.names.includes(x.name));
-        if (bad.length) return `正式比赛须用社员名单里的真名：${bad.map((x) => x.seat + ' 号「' + x.name + '」').join('、')}不在名单里，请先离座重新入座`;
+        const bad = s.seats.filter((x) => x.name && (!x.real || !this.cache.names.includes(x.real)));
+        if (bad.length) return `正式比赛须填写社员名单里的真名：${bad.map((x) => x.seat + ' 号「' + x.name + '」').join('、')}没有有效的真名，请先离座重新入座`;
         s.official = { ...OFFICIAL, referee: clean(m.referee, 20) };
         return;
       }
@@ -385,7 +395,7 @@ export class Room {
         if (!s.official) return '只有正式比赛用卡';
         if (s.status === 'playing' || s.status === 'dealing') return '开局前才能用钦定卡';
         if (s.qinding) return `本比赛日的钦定卡已经由 ${s.qinding.name} 用过`;
-        s.qinding = { seat: mine.seat, name: mine.name, game: s.status === 'over' ? s.game + 1 : s.game };
+        s.qinding = { seat: mine.seat, name: mine.name, real: realOf(mine), game: s.status === 'over' ? s.game + 1 : s.game };
         return;
       }
       case 'act': {
@@ -442,7 +452,7 @@ export class Room {
       official: s.official ? { name: s.official.name, referee: s.official.referee || '' } : null,
       qinding: s.qinding ? { seat: s.qinding.seat, name: s.qinding.name, now: s.qinding.game === s.game && s.status !== 'over' } : null,
       deal: s.status === 'dealing' && s.deal ? { end: s.deal.end } : null,
-      seats: s.seats.map((x) => ({ seat: x.seat, name: x.name, taken: !!x.token, online: !!x.token && this.ctx.getWebSockets(x.token).length > 0 })),
+      seats: s.seats.map((x) => ({ seat: x.seat, name: x.name, real: x.real || '', taken: !!x.token, online: !!x.token && this.ctx.getWebSockets(x.token).length > 0 })),
     };
     let game = null, me = null;
     if (s.g) {
@@ -453,11 +463,14 @@ export class Room {
     let deal = null;
     if (mine && s.status === 'dealing' && s.deal && s.deal.offers[mine.seat]) {
       const o = s.deal.offers[mine.seat];
-      deal = { ...o, chosen: !!s.deal.choice[mine.seat], roles: o.pick ? dealRoles(s.board).map((k) => ({ key: k, name: ROLES[k]?.name || k })) : [], last: o.update ? ROLES[s.lastRole[mine.name]]?.name : null };
+      deal = { ...o, chosen: !!s.deal.choice[mine.seat], roles: o.pick ? dealRoles(s.board).map((k) => ({ key: k, name: ROLES[k]?.name || k })) : [], last: o.update ? ROLES[s.lastRole[realOf(mine)]]?.name : null };
     }
     return { t: 'state', room, game, you: { seat: mine ? mine.seat : null, isOwner: token === s.owner, me, deal }, now: Date.now() };
   }
 }
+
+// the name that counts: the real name when given, else the nickname
+const realOf = (x) => (x && (x.real || x.name)) || '';
 
 // roles a 点将卡 may name: the cards in this board's deck
 const dealRoles = (id) => Object.keys((BOARDS[id] && BOARDS[id].deck) || {}).filter((k) => ROLES[k]);
@@ -474,7 +487,7 @@ export function record(s) {
     id: `${date.replace(/-/g, '')}-${s.code}-${s.game}`,
     date, board_ref: s.board, board_name: BOARDS[s.board]?.name, host: '网站（自动上帝）',
     result: g.result.winner, why: g.result.why || '', third_party: g.seats.some((n) => g.camp[n] === '三'),
-    players: g.seats.map((n) => ({ seat: n, name: g.names[n], role: SHORT[g.roles[n]] || ROLES[g.roles[n]]?.name || g.roles[n], win: camp ? g.camp[n] === camp : false })),
+    players: g.seats.map((n) => ({ seat: n, name: g.real ? g.real[n] || '未填真名' : g.names[n], role: SHORT[g.roles[n]] || ROLES[g.roles[n]]?.name || g.roles[n], win: camp ? g.camp[n] === camp : false })),
     votes: g.votes.map((v) => ({ label: v.label, cast: Object.fromEntries(g.seats.map((n) => [n, v.cast[n] === undefined ? '-' : v.cast[n] || '弃票'])) })),
     recap: lines.join('\n'),
     finished: Date.now(),
@@ -486,7 +499,7 @@ export function record(s) {
 function officialPart(s, g) {
   const m = medals(g);
   const review = [...m.review];
-  for (const n of g.seats) for (const r of m.players[n].review) review.push(`${n} 号 ${g.names[n]}（${g.shown[n] || g.roles[n]}）：${r}`);
+  for (const n of g.seats) for (const r of m.players[n].review) review.push(`${n} 号 ${(g.real && g.real[n]) || g.names[n]}（${g.shown[n] || g.roles[n]}）：${r}`);
   return {
     official: true, season: s.official.season, referee: s.official.referee || '',
     medals: Object.fromEntries(g.seats.map((n) => [n, m.players[n].medals])),

@@ -45,7 +45,8 @@ permalink: /play/
 </div>
 
 <div id="lk-p-sitbox" class="lk-p-card" hidden>
-<p>点一个空座位入座。名字：<input id="lk-p-name" class="lk-p-input" list="lk-p-names" maxlength="20" placeholder="你的名字"></p>
+<p>点一个空座位入座。昵称：<input id="lk-p-name" class="lk-p-input" maxlength="20" placeholder="游戏里显示" style="width:8em"> 真名：<input id="lk-p-real" class="lk-p-input" list="lk-p-names" maxlength="20" placeholder="用于计分" style="width:8em"><br>
+<span class="lk-p-note">游戏里大家看到的是昵称；真名只用来计分、发卡和写进赛况（网站上只出现真名）。正式比赛必须填社员名单里的真名，平时可以不填。</span></p>
 <datalist id="lk-p-names"></datalist>
 </div>
 
@@ -58,7 +59,7 @@ permalink: /play/
 <div id="lk-p-owner-lobby">
 <p>版型：<select id="lk-p-board2" class="lk-p-input"></select></p>
 <p><label><input type="checkbox" id="lk-p-off"> 正式比赛（第九届金狼杯）</label> 裁判长：<input id="lk-p-referee" class="lk-p-input" maxlength="20" list="lk-p-names" placeholder="可不填" style="width:8em"><br>
-<span class="lk-p-note">正式比赛须用社员名单里的真名入座；对局结束后自动写进赛季赛况和天梯（发言相关的功勋、本场最佳、鼓励奖赛后补录）。持有更新卡、点将卡的玩家开局前有 30 秒秘密用卡。</span></p>
+<span class="lk-p-note">正式比赛须填写社员名单里的真名入座（昵称照常显示）；对局结束后自动写进赛季赛况和天梯（发言相关的功勋、本场最佳、鼓励奖赛后补录）。持有更新卡、点将卡的玩家开局前有 30 秒秘密用卡。</span></p>
 <p><button id="lk-p-start" class="lk-p-btn">开始游戏</button> <span class="lk-p-note">所有座位坐满后才能开始。座位上的「请离」清空座位，「设为房主」把房主交给别人。</span></p>
 </div>
 <div id="lk-p-owner-game">
@@ -163,6 +164,7 @@ permalink: /play/
       navigator.clipboard.writeText(location.origin + '/play/?r=' + code).then(function () { $('copy').textContent = '已复制'; });
     };
     $('name').value = localStorage.getItem('lk-play-name') || '';
+    $('real').value = localStorage.getItem('lk-play-real') || '';
     get('/play/players.json').then(function (names) {
       roster = names;
       $('names').innerHTML = names.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
@@ -397,7 +399,7 @@ permalink: /play/
       var h = '<div class="' + cls + '"><span class="lk-p-num">' + x.seat + '</span> ';
       if (G && G.sheriff === x.seat) h += '<span class="lk-p-badge">警长</span> ';
       if (R.owner === x.seat) h += '<span class="lk-p-badge lk-p-host">房主</span> ';
-      h += '<div class="lk-p-who">' + (x.name ? esc(x.name) : '空位') + '</div>';
+      h += '<div class="lk-p-who">' + (x.name ? esc(x.name) : '空位') + (x.real && x.real !== x.name ? ' <span class="lk-p-note">' + esc(x.real) + '</span>' : '') + '</div>';
       h += '<div class="lk-p-state">' + (x.taken ? (x.online ? '在线' : '离线') : x.name ? '等待重新入座' : '') +
         (dead ? ' · 出局（' + esc(dead) + '）' : '') + (stage.type === 'vote' && stage.voted.indexOf(x.seat) >= 0 ? ' · 已投票' : '') + '</div>';
       var role = G && G.roles ? G.roles[x.seat] : G && G.flipped && G.flipped[x.seat] ? { name: G.flipped[x.seat] } : null;
@@ -417,11 +419,13 @@ permalink: /play/
         e.preventDefault();
         var d = a.dataset;
         if (d.sit) {
-          var name = R.status === 'playing' ? R.seats[d.sit - 1].name : $('name').value.trim();
-          if (!name) { showError('请先填写名字'); $('name').focus(); return; }
-          if (R.official && R.status !== 'playing' && roster && roster.indexOf(name) < 0) { showError('正式比赛须用社员名单里的真名（输入框会提示）'); $('name').focus(); return; }
-          if (R.status !== 'playing') localStorage.setItem('lk-play-name', name);
-          send({ t: 'sit', seat: +d.sit, name: name });
+          var back = R.status === 'playing' || R.status === 'dealing';
+          var name = back ? R.seats[d.sit - 1].name : $('name').value.trim(), real = back ? '' : $('real').value.trim();
+          if (!name) { showError('请先填写昵称'); $('name').focus(); return; }
+          if (R.official && !back && !real) { showError('正式比赛须填写真名（用于计分）'); $('real').focus(); return; }
+          if (R.official && !back && roster && roster.indexOf(real) < 0) { showError('正式比赛的真名须在社员名单里（输入框会提示）'); $('real').focus(); return; }
+          if (!back) { localStorage.setItem('lk-play-name', name); localStorage.setItem('lk-play-real', real); }
+          send({ t: 'sit', seat: +d.sit, name: name, real: real });
         } else if (d.stand) send({ t: 'stand' });
         else if (d.owner) { if (confirmTwice(a)) send({ t: 'owner', seat: +d.owner }); }
         else if (d.kick) send({ t: 'kick', seat: +d.kick });

@@ -111,7 +111,7 @@ its medal tables are drawn from the season file).
 The season was imported from Notion once with `tools/import_notion_s8.py`.
 
 **第九届起：网站上帝正式比赛。** 房主在房间里勾选「正式比赛（第九届金狼杯）」（可填裁判长）后：
-入座必须用 `_data/players.yml` 里的真名；持有更新卡/点将卡的玩家（`/jinlang/s9/cards.json`，由本插件按
+入座填两个名字：昵称（游戏里显示）和真名（计分、发卡、存档；正式比赛必须是 `_data/players.yml` 里的，平时可不填，存档里没填的写「未填真名」，昵称从不进存档）；持有更新卡/点将卡的玩家（`/jinlang/s9/cards.json`，由本插件按
 本场最佳、鼓励奖、紫金勋章和各局 `cards:` 计算）开局前有 30 秒秘密用卡；钦定卡每个房间（比赛日）一张。
 对局结束后，`scripts/fetch-online-games.rb` 把它写成 `_data/games/s9/<月日场次>.yml`，引擎能从记录里证明的
 勋章已经填好（`play-server/src/engine/medals.js`），`review:` 列出还要人工核对的事项（依赖发言的勋章、
