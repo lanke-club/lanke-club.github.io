@@ -32,50 +32,63 @@ const toDay = (g) => { g.phase = 'day'; g.day = 2; g.queue = []; g.stage = { typ
 }
 // 最坏情况推演 (法典 第四十五条)
 const paidao = (g, w, targets) => { E.act(g, w[0], { key: 'day:paidao', form: 'paidao' }, g.now); E.act(g, w[0], { key: 'paidao', targets }, g.now); };
-{ // 3 狼 vs 最后一个猎人（民已死光）：刀猎人，猎人带走一狼，仍剩两狼 → 狼胜
-  const g = fresh(); const w = by(g, '普通狼人'), h = by(g, '猎人')[0];
-  kill(g, [...by(g, '女巫'), ...by(g, '白痴'), ...by(g, '预言家'), ...by(g, '普通村民')]);
-  toDay(g); g.votes.push({ day: 2, exiled: 99 }); w.slice(3).forEach((x) => (g.alive[x] = false));
-  paidao(g, w, [h]);
-  ok(g.result?.winner === '狼人阵营', '3 狼刀最后的猎人 → 狼胜（猎人最多带走一狼）');
-}
-{ // 3 狼 vs 女巫(无解药有毒) + 猎人：毒一狼、枪一狼，还剩一狼 → 狼胜
-  const g = fresh(); const w = by(g, '普通狼人'), h = by(g, '猎人')[0], wi = by(g, '女巫')[0];
-  kill(g, [...by(g, '白痴'), ...by(g, '预言家'), ...by(g, '普通村民')]); w.slice(3).forEach((x) => (g.alive[x] = false));
-  E.F(g, wi).antidoteUsed = 1; toDay(g); g.votes.push({ day: 2, exiled: 99 });
-  paidao(g, w, [wi, h]);
-  ok(g.result?.winner === '狼人阵营', '3 狼 vs 女巫(有毒)+猎人 → 狼胜');
-}
-{ // 2 狼 vs 女巫(有毒) + 猎人：毒 + 枪可以带走两狼 → 好人胜
-  const g = fresh(); const w = by(g, '普通狼人'), h = by(g, '猎人')[0], wi = by(g, '女巫')[0];
-  kill(g, [...by(g, '白痴'), ...by(g, '预言家'), ...by(g, '普通村民')]); w.slice(2).forEach((x) => (g.alive[x] = false));
-  E.F(g, wi).antidoteUsed = 1; toDay(g); g.votes.push({ day: 2, exiled: 99 });
-  paidao(g, w, [wi, h]);
-  ok(g.result?.winner === '好人阵营' && /带走 2 名狼人/.test(g.result.why), '2 狼 vs 女巫(有毒)+猎人 → 好人胜');
-}
-{ // 女巫还有解药：可以救猎人，屠神不成 → 好人胜
-  const g = fresh(); const w = by(g, '普通狼人'), h = by(g, '猎人')[0], wi = by(g, '女巫')[0];
-  kill(g, [...by(g, '白痴'), ...by(g, '预言家'), ...by(g, '普通村民').slice(1)]); w.slice(3).forEach((x) => (g.alive[x] = false));
-  E.F(g, wi).poisonUsed = 1; toDay(g); g.votes.push({ day: 2, exiled: 99 });
-  paidao(g, w, [wi, h]);
-  ok(g.result?.winner === '好人阵营' && /解药/.test(g.result.why), '女巫有解药可救猎人 → 好人胜');
-}
-{ // 猎人没被刀、民被刀光：猎人不死不能开枪 → 屠民成功
-  const g = fresh(); const w = by(g, '普通狼人'), v = by(g, '普通村民');
-  kill(g, [...w.slice(2), ...by(g, '女巫'), ...by(g, '白痴'), ...by(g, '预言家'), ...v.slice(1)]);
-  toDay(g); g.votes.push({ day: 2, exiled: 99 });
-  paidao(g, w, [v[0]]);
-  ok(g.result?.winner === '狼人阵营', '刀光民、猎人未中刀 → 狼胜');
-}
-{ // 守卫等未建模技能在场 → 保守判好人胜（template4 预女猎守 + 白狼王）
-  const g = E.create('template4', Array.from({ length: 12 }, (_, i) => 'P' + (i + 1)), { roundMin: 1, jitter: 0 }, 5); E.start(g, 1000);
-  const w = by(g, '普通狼人'), gd = by(g, '守卫')[0], v = by(g, '普通村民');
-  kill(g, [...by(g, '白狼王'), ...w.slice(2), ...by(g, '女巫'), ...by(g, '猎人'), ...by(g, '预言家'), ...v.slice(1)]);
-  toDay(g); g.votes.push({ day: 2, exiled: 99 });
-  ok(E.canPaidao(g, w[0]), 'template4 可以拍刀');
-  paidao(g, w, [v[0]]);
-  ok(g.result?.winner === '好人阵营' && /守卫/.test(g.result.why), '守卫在场 → 保守判好人胜');
-}
+const toNight = (g) => { g.phase = 'night'; g.night = 2; g.day = 1; g.queue = []; g.nd = { guard: {} }; g.stage = { type: 'night', id: ++g.seq }; };
+const paidaoN = (g, w, targets) => { E.startPaidao(g, w[0]); E.act(g, w[0], { key: 'paidao', targets }, g.now); };
+const setup = (tpl, keep) => { // keep: role → how many of that role stay alive
+  const g = E.create(tpl, Array.from({ length: 12 }, (_, i) => 'P' + (i + 1)), { roundMin: 1, jitter: 0 }, 5); E.start(g, 1000);
+  const left = { ...keep };
+  for (const n of g.seats) { if ((left[g.roles[n]] || 0) > 0) left[g.roles[n]]--; else g.alive[n] = false; }
+  return g;
+};
+const W = (g) => g.seats.filter((n) => g.alive[n] && g.camp[n] === '狼');
+const ONE = (g, r) => by(g, r).find((n) => g.alive[n]);
+{ const g = setup('template1', { 普通狼人: 3, 女巫: 1, 猎人: 1 }); E.F(g, ONE(g, '女巫')).antidoteUsed = 1; toDay(g);
+  paidao(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人')]);
+  ok(g.result?.winner === '狼人阵营', '白天放逐前 3 狼(2 刀) vs 女巫(有毒)+猎人 → 狼胜：白天女巫不能用药，猎人只带走一狼'); }
+{ const g = setup('template1', { 普通狼人: 2, 女巫: 1, 猎人: 1 }); E.F(g, ONE(g, '女巫')).antidoteUsed = 1; toDay(g); g.votes.push({ day: 2, exiled: 99 });
+  paidao(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人')]);
+  ok(g.result?.winner === '狼人阵营', '白天放逐后 2 狼(2 刀) vs 女巫(有毒)+猎人 → 狼胜'); }
+{ const g = setup('template1', { 普通狼人: 2, 女巫: 1, 猎人: 1, 普通村民: 1 }); toDay(g);
+  paidao(g, W(g), [ONE(g, '猎人')]);
+  ok(g.result?.winner === '好人阵营' && /未能屠边/.test(g.result.why), '白天放逐前 2 狼只有 1 刀 → 屠不了边'); }
+{ const g = setup('template1', { 普通狼人: 2, 女巫: 1, 猎人: 1 }); E.F(g, ONE(g, '女巫')).antidoteUsed = 1; toNight(g);
+  paidaoN(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人')]);
+  ok(g.result?.winner === '好人阵营' && /毒杀/.test(g.result.why), '夜里 2 狼 vs 女巫(有毒)+猎人 → 毒+枪带走两狼，好人胜'); }
+{ const g = setup('template1', { 普通狼人: 3, 女巫: 1, 猎人: 1 }); toNight(g);
+  paidaoN(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人')]);
+  ok(g.result?.winner === '狼人阵营', '夜里 3 狼 vs 双药女巫+猎人 → 解毒不能同夜用，最多带走两狼，狼胜'); }
+{ const g = setup('template1', { 普通狼人: 3, 女巫: 1, 猎人: 1, 普通村民: 1 }); E.F(g, ONE(g, '女巫')).poisonUsed = 1; toNight(g);
+  paidaoN(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人'), ONE(g, '普通村民')]);
+  ok(g.result?.winner === '狼人阵营', '夜里刀女巫+猎人+最后一民：女巫救谁都已屠一边 → 狼胜'); }
+{ const g = setup('template1', { 普通狼人: 3, 女巫: 1, 猎人: 1, 预言家: 1, 普通村民: 1 }); E.F(g, ONE(g, '女巫')).poisonUsed = 1; toNight(g);
+  paidaoN(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人'), ONE(g, '预言家')]);
+  ok(g.result?.winner === '好人阵营' && /救/.test(g.result.why), '夜里屠神，女巫可用解药救下一神 → 好人胜'); }
+{ const g = setup('template1', { 普通狼人: 3, 女巫: 1, 猎人: 1, 预言家: 1, 普通村民: 1 }); E.F(g, ONE(g, '女巫')).poisonUsed = 1; toDay(g); g.votes.push({ day: 2, exiled: 99 });
+  paidao(g, W(g), [ONE(g, '女巫'), ONE(g, '猎人'), ONE(g, '预言家')]);
+  ok(g.result?.winner === '狼人阵营', '同样局面白天拍刀 → 女巫没有当前技能，狼胜'); }
+{ const g = setup('template1', { 普通狼人: 3, 猎人: 1 }); toDay(g); g.votes.push({ day: 2, exiled: 99 });
+  paidao(g, W(g), [ONE(g, '猎人')]);
+  ok(g.result?.winner === '狼人阵营', '3 狼刀最后的猎人 → 狼胜'); }
+{ const g = setup('template1', { 普通狼人: 1, 猎人: 1 }); toNight(g);
+  paidaoN(g, W(g), [ONE(g, '猎人')]);
+  ok(g.result?.winner === '好人阵营' && /全部 1 名狼人/.test(g.result.why), '1 狼刀猎人，猎人带走最后一狼 → 好人胜'); }
+{ const g = setup('template1', { 普通狼人: 2, 猎人: 1, 普通村民: 1 }); toDay(g); g.votes.push({ day: 2, exiled: 99 });
+  paidao(g, W(g), [ONE(g, '普通村民')]);
+  ok(g.result?.winner === '狼人阵营', '刀光民、猎人未中刀 → 狼胜'); }
+{ const g = setup('template4', { 普通狼人: 2, 守卫: 1, 普通村民: 1 }); toNight(g);
+  paidaoN(g, W(g), [ONE(g, '普通村民')]);
+  ok(g.result?.winner === '好人阵营' && /守卫守护/.test(g.result.why), '夜里守卫还没行动，可守住被刀的民 → 好人胜'); }
+{ const g = setup('template4', { 普通狼人: 2, 守卫: 1, 普通村民: 1 }); toDay(g); g.votes.push({ day: 2, exiled: 99 });
+  paidao(g, W(g), [ONE(g, '普通村民')]);
+  ok(g.result?.winner === '狼人阵营', '白天守卫没有当前技能 → 狼胜'); }
+{ const g = setup('template4', { 普通狼人: 2, 守卫: 1, 普通村民: 1 }); toNight(g); const gd = ONE(g, '守卫'), v = ONE(g, '普通村民');
+  E.F(g, gd).guarded = { 1: v }; // 昨晚守过这名民，今晚不能再守
+  paidaoN(g, W(g), [v]);
+  ok(g.result?.winner === '狼人阵营', '守卫昨晚守过被刀的民、今晚不能连守 → 狼胜'); }
+{ const g = setup('template4', { 普通狼人: 2, 守卫: 1, 女巫: 1, 普通村民: 1 }); toNight(g); const gd = ONE(g, '守卫'), v = ONE(g, '普通村民'), wi = ONE(g, '女巫');
+  E.F(g, wi).poisonUsed = 1; E.F(g, wi).antidoteUsed = 1; E.F(g, gd).guarded = { 2: v }; g.nd.guard = { [v]: 1 }; // 守卫今晚已守这名民
+  paidaoN(g, W(g), [wi, gd]);
+  ok(g.result?.winner === '狼人阵营', '刀女巫+守卫，民已被守但神全死 → 屠神，狼胜'); }
 // 白天放逐前：刀数 = 狼数 − 1；只剩一狼时不显示拍刀
 {
   const g = fresh(); const w = by(g, '普通狼人');
